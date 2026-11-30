@@ -15,8 +15,8 @@ import {CATALOG_ID,CATALOG_URL,installCatalog,finishPendingCatalogActivation} fr
 import {copy,contextSources,courseSourcesHTML} from './credits.js';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
-import {PairsQuiz} from './pairs.js?v=60';
-const pairsQuiz = new PairsQuiz(word => speechButton(word.word,{id:word.id,className:'pair-speech'}));
+import {PairsQuiz} from './pairs.js?v=61';
+const pairsQuiz = new PairsQuiz(word => speechButton(word.word,{id:word.id,className:'pair-speech',hint:false}));
 let speakingView, unmountSpeaking, speakingAccount;
 let bundledCatalog,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;
 const cloudStatus={mode:'guest',at:null,error:'',saving:false,localError:false};
@@ -63,14 +63,14 @@ function savedTranslation(entry){
   return favorites.rows.find(row=>resultIdentity(row)===identity);
 }
 function entryAction(button,hint,className=''){
-  return `<span class="entry-action ${className}">${button}<span class="entry-hint" aria-hidden="true">${hint}</span></span>`;
+  return `<span class="entry-action ${className}">${button}${hint?`<span class="entry-hint" aria-hidden="true">${hint}</span>`:''}</span>`;
 }
-function speechButton(word,{id,className}={}){
+function speechButton(word,{id,className,hint=true}={}){
   const fromDeck=id!==undefined;
   const action=fromDeck?'speak':'dictionary-speak';
   const target=fromDeck?`data-id="${esc(id)}"`:`data-word="${esc(word)}"`;
   const button=btn(icon('sound'),action,'icon-btn',`type="button" ${target} aria-label="Озвучить ${esc(word)}"`);
-  return entryAction(button,'Озвучить',className);
+  return entryAction(button,hint?'Озвучить':'',className);
 }
 function bookmarkButton(entry,{saved,action,target,pending=false}){
   if(!accountUser)return '';
@@ -844,7 +844,7 @@ function render(options={}){
   const pages={dashboard,today:todayPage,vocabulary:vocabularyPage,dictionary:externalDictionaryPage,favorites:favoritesPage,roadmap:roadmapPage,statistics:statisticsPage,profile:profilePage,settings:settingsPage,study:()=>studyPage(options),speaking:speakingPage,pairs:pairsPage};
   app.innerHTML=shell(dictionarySearchForm('global-dictionary-search',globalDictionaryQuery,{compact:true})+
     (route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||dashboard)());
-  if(route==='pairs')pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),progress:progress(),date:today(),scope});
+  if(route==='pairs')pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),scope});
   if(route==='study')fitStudyWord();
   if(route==='speaking')mountSpeakingPage();
   if(options.focusAnswer!==false&&route==='study'&&state.session?.phase!=='study'&&!state.session?.feedback)requestAnimationFrame(()=>{if(!studyMoving&&!app.inert)$('#answer')?.focus();});

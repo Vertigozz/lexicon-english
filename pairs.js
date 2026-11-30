@@ -7,46 +7,30 @@ const translationKeys = text => text.split(/[;,/]/u)
   .map(part => normalize(part).replace(/ё/g, 'е').replace(/\s+/g, ' '))
   .filter(Boolean);
 
-export function selectPairs(words, progress, date) {
+export function selectPairs(words) {
   const candidates = words.flatMap(word => {
-    const record = progress.wordProgress[word.id];
-    const difficult = progress.difficult[word.id];
-    if (progress.known.has(word.id) || (!(record?.stage >= 0) && !difficult)) return [];
     const translation = word.translations.find(text => text.trim())?.trim();
     if (!translation) return [];
     return [{
       id: word.id, word: word.word, translation, ipa: word.ipa?.trim(),
       answers: [word.word, ...(word.acceptedAnswers || [])],
-      meanings: new Set([...word.translations, word.recallPrompt || ''].flatMap(translationKeys)),
-      stage: record?.stage ?? -1,
-      priority: difficult ? 0 : record?.nextDate && record.nextDate <= date ? 1 : 2
+      meanings: new Set([...word.translations, word.recallPrompt || ''].flatMap(translationKeys))
     }];
   });
   if (candidates.length < roundSize) return [];
 
   for (let attempt = 0; attempt < 12; attempt++) {
-    const pool = shuffle(candidates);
     const pairs = [];
-    const usedStages = new Set();
     const usedMeanings = new Set();
     const usedWords = new Set();
-    while (pairs.length < roundSize) {
-      // Give difficult and scheduled words a share, with room for earlier lessons.
-      const preferred = pairs.length < 2 ? 0 : pairs.length < 4 ? 1 : 2;
-      const rank = pair => (pair.priority === preferred ? 0 : 2) + Number(usedStages.has(pair.stage));
-      let best;
-      for (const pair of pool) {
-        if (usedWords.has(normalize(pair.word)) || [...pair.meanings].some(meaning => usedMeanings.has(meaning))) continue;
-        if (!best || rank(pair) < rank(best)) best = pair;
-        if (rank(best) === 0) break;
-      }
-      if (!best) break;
-      pairs.push(best);
-      usedStages.add(best.stage);
-      usedWords.add(normalize(best.word));
-      for (const meaning of best.meanings) usedMeanings.add(meaning);
+    for (const pair of shuffle(candidates)) {
+      const word = normalize(pair.word);
+      if (usedWords.has(word) || [...pair.meanings].some(meaning => usedMeanings.has(meaning))) continue;
+      pairs.push(pair);
+      if (pairs.length === roundSize) return pairs;
+      usedWords.add(word);
+      for (const meaning of pair.meanings) usedMeanings.add(meaning);
     }
-    if (pairs.length === roundSize) return pairs;
   }
   return [];
 }
@@ -66,14 +50,14 @@ export class PairsQuiz {
     this.speechButton = speechButton;
   }
 
-  mount(root, {deck, progress, date, scope}) {
+  mount(root, {deck, scope}) {
     if (this.deckId !== deck?.deck.id || this.scope !== scope) {
       this.round = null;
       this.deckId = deck?.deck.id;
       this.scope = scope;
     }
     this.root = root;
-    this.getPairs = () => selectPairs(deck?.words || [], progress, date);
+    this.getPairs = () => selectPairs(deck?.words || []);
     root.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button || button.disabled) return;
@@ -123,7 +107,7 @@ export class PairsQuiz {
         <button class="btn primary" type="button" data-pair-start ${round ? '' : 'disabled'}>Новый раунд</button>
         ${round ? `<p class="pair-tally"><strong data-pair-count></strong> пар · очки <strong data-pair-points></strong></p>` : ''}
       </div>
-      <p class="pair-empty" ${round ? 'hidden' : ''}>Пока не набралось шести изученных слов с разными переводами. Пройдите ещё одно занятие и попробуйте снова.</p>
+      <p class="pair-empty" ${round ? 'hidden' : ''}>Для раунда нужно шесть слов с разными переводами. Выберите другую колоду в настройках.</p>
       ${round ? `
         <div class="pair-grid">
           ${round.english.map((pair, index) =>
