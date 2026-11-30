@@ -639,30 +639,45 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 1fr;
-  gap: .8rem clamp(.75rem, 2.7vw, 1.6rem);
+  gap: .8rem clamp(1rem, 3.6vw, 2.2rem);
   margin-top: 1.4rem;
   isolation: isolate;
 }
 .pair-card {
+  --pair-tint: var(--light);
   position: relative;
+  display: flex;
   min-width: 0;
   min-height: 52px;
-  padding: .65rem clamp(.45rem, 1.3vw, 1rem);
   border: 1px solid color-mix(in srgb, var(--light) 68%, var(--line));
   border-radius: .85rem;
   background-color: var(--bg);
-  background-image: linear-gradient(145deg, color-mix(in srgb, var(--light) 22%, transparent), transparent 67%);
+  background-image: linear-gradient(145deg, color-mix(in srgb, var(--pair-tint) 55%, transparent), transparent);
   box-shadow: var(--pair-raised);
-  color: var(--text);
-  font-size: 1rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  touch-action: manipulation;
   transition: background-color .2s ease, border-color .2s ease, box-shadow .25s ease;
 }
 .pair-card[data-pair-side=en] { grid-column: 1; font-weight: 650; }
 .pair-card[data-pair-side=ru] { grid-column: 2; }
-.pair-card:disabled { opacity: 1; cursor: default; }
+.pair-choice {
+  flex: 1;
+  min-width: 0;
+  padding: .65rem clamp(.45rem, 1.3vw, 1rem);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+.pair-choice:disabled { opacity: 1; cursor: default; }
+.pair-card:not([data-state=matched]) .pair-speech { display: none; }
+.pair-card[data-state=matched]:focus-within,
+.pair-card[data-state=matched]:has(.pair-speech:hover) { z-index: 3; }
+.pair-speech { align-self: center; flex: none; margin-inline-end: .18rem; }
+.pair-speech > .icon-btn { background: transparent; color: var(--text); box-shadow: none; }
+.pair-speech > .icon-btn:hover { color: var(--accent); }
 @media (hover: hover) {
   .pair-card[data-state=idle]:hover {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -670,16 +685,19 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   }
 }
 .pair-card[data-state=selected] {
-  background-color: color-mix(in srgb, #eec788 34%, var(--bg));
+  --pair-tint: #eec788;
+  background-color: color-mix(in srgb, var(--pair-tint) 18%, var(--bg));
   border-color: color-mix(in srgb, var(--yellow) 56%, var(--line));
   box-shadow: var(--pair-inset);
 }
 .pair-card[data-state=matched] {
-  background-color: color-mix(in srgb, #66bb91 24%, var(--bg));
+  --pair-tint: #66bb91;
+  background-color: color-mix(in srgb, var(--pair-tint) 12%, var(--bg));
   border-color: color-mix(in srgb, var(--green) 44%, var(--line));
 }
 .pair-card[data-state=wrong] {
-  background-color: color-mix(in srgb, #e97785 29%, var(--bg));
+  --pair-tint: #e97785;
+  background-color: color-mix(in srgb, var(--pair-tint) 16%, var(--bg));
   border-color: color-mix(in srgb, var(--red) 66%, var(--line));
   box-shadow: var(--pair-inset);
 }
@@ -687,7 +705,6 @@ body:has(.dictionary-overlay) { overflow:hidden; }
 .pair-results > .btn { justify-self: start; }
 .pair-results p { color: var(--muted); }
 .pair-question { display: grid; gap: .75rem; }
-.pair-question .answer-input { text-align: start; }
 .pair-question > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 767px) {
   .pair-nav-full { display: none; }

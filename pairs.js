@@ -62,6 +62,10 @@ function createRound(pairs) {
 }
 
 export class PairsQuiz {
+  constructor(speechButton) {
+    this.speechButton = speechButton;
+  }
+
   mount(root, {deck, progress, date, scope}) {
     if (this.deckId !== deck?.deck.id || this.scope !== scope) {
       this.round = null;
@@ -74,7 +78,7 @@ export class PairsQuiz {
       const button = event.target.closest('button');
       if (!button || button.disabled) return;
       if (button.hasAttribute('data-pair-start')) this.start();
-      if (button.hasAttribute('data-pair-card')) this.choose(button);
+      if (button.hasAttribute('data-pair-card')) this.choose(button.closest('.pair-card'));
       if (button.hasAttribute('data-pair-follow-up')) {
         this.round.followUp = 'question';
         this.showResults();
@@ -100,29 +104,26 @@ export class PairsQuiz {
       this.showResults();
       root.querySelector('[data-pair-answer-feedback]').focus();
     });
-    this.render();
+    if (this.round) this.render();
+    else this.start({focus: false});
   }
 
-  start() {
+  start({focus = true} = {}) {
     const pairs = this.getPairs();
-    if (!pairs.length) {
-      this.root.querySelector('[data-pairs-empty]').hidden = false;
-      return;
-    }
     clearTimeout(this.wrongTimer);
-    this.round = createRound(pairs);
+    this.round = pairs.length ? createRound(pairs) : null;
     this.render();
-    this.root.querySelector('[data-pair-card]').focus({preventScroll: true});
+    if (focus) this.root.querySelector('[data-pair-card]')?.focus({preventScroll: true});
   }
 
   render() {
     const round = this.round;
     this.root.innerHTML = `
       <div class="pair-toolbar">
-        <button class="btn primary" type="button" data-pair-start>${round ? 'Новый раунд' : 'Сгенерировать квиз'}</button>
+        <button class="btn primary" type="button" data-pair-start ${round ? '' : 'disabled'}>Новый раунд</button>
         ${round ? `<p class="pair-tally"><strong data-pair-count></strong> пар · очки <strong data-pair-points></strong></p>` : ''}
       </div>
-      <p class="pair-empty" data-pairs-empty hidden>Пока не набралось шести изученных слов с разными переводами. Пройдите ещё одно занятие и попробуйте снова.</p>
+      <p class="pair-empty" ${round ? 'hidden' : ''}>Пока не набралось шести изученных слов с разными переводами. Пройдите ещё одно занятие и попробуйте снова.</p>
       ${round ? `
         <div class="pair-grid">
           ${round.english.map((pair, index) =>
@@ -143,14 +144,17 @@ export class PairsQuiz {
     const english = side === 'en';
     const text = english ? pair.word : pair.translation;
     const ipa = english && pair.ipa?.replace(/^\/(.+)\/$|^\[(.+)\]$/u, '$1$2');
-    return `<button type="button" class="pair-card" lang="${side}" data-pair-card="${escapeHTML(pair.id)}" data-pair-side="${side}">
-      ${escapeHTML(text)}${ipa ? ` <span class="pair-ipa">(${escapeHTML(ipa)})</span>` : ''}
-    </button>`;
+    return `<div class="pair-card" data-pair-id="${escapeHTML(pair.id)}" data-pair-side="${side}">
+      <button type="button" class="pair-choice" lang="${side}" data-pair-card>
+        ${escapeHTML(text)}${ipa ? ` <span class="pair-ipa">(${escapeHTML(ipa)})</span>` : ''}
+      </button>
+      ${english ? this.speechButton(pair) : ''}
+    </div>`;
   }
 
-  choose(button) {
+  choose(card) {
     const round = this.round;
-    const {pairCard: id, pairSide: side} = button.dataset;
+    const {pairId: id, pairSide: side} = card.dataset;
     clearTimeout(this.wrongTimer);
     round.wrong = null;
     const first = round.selected;
@@ -183,7 +187,7 @@ export class PairsQuiz {
       this.showResults();
       this.root.querySelector('[data-pair-summary]').focus({preventScroll: true});
     } else {
-      this.cards[side].find(card => !card.disabled)?.focus({preventScroll: true});
+      this.root.querySelector(`[data-pair-side="${side}"] [data-pair-card]:enabled`)?.focus({preventScroll: true});
     }
   }
 
@@ -203,22 +207,23 @@ export class PairsQuiz {
     for (const side of ['en', 'ru']) {
       let nextRow = round.matched.length + 1;
       for (const card of this.cards[side]) {
-        const id = card.dataset.pairCard;
+        const id = card.dataset.pairId;
         const index = round.matched.indexOf(id);
         const selected = round.selected?.id === id && round.selected.side === side;
         card.style.gridRow = index < 0 ? nextRow++ : index + 1;
-        card.disabled = index >= 0;
+        const choice = card.querySelector('[data-pair-card]');
+        choice.disabled = index >= 0;
         card.dataset.state = index >= 0 ? 'matched'
           : round.wrong?.[side] === id ? 'wrong' : selected ? 'selected' : 'idle';
-        if (card.disabled) card.removeAttribute('aria-pressed');
-        else card.setAttribute('aria-pressed', String(selected));
+        if (choice.disabled) choice.removeAttribute('aria-pressed');
+        else choice.setAttribute('aria-pressed', String(selected));
       }
     }
     if (animate) {
       const after = cards.map(card => card.getBoundingClientRect());
       cards.forEach((card, index) => {
         const dy = before[index].top - after[index].top;
-        const arriving = card.dataset.pairCard === matchedId;
+        const arriving = card.dataset.pairId === matchedId;
         if (!dy && !arriving) return;
         if (arriving) card.style.zIndex = '2';
         const animation = card.animate([
@@ -250,7 +255,7 @@ export class PairsQuiz {
     } else if (target && round.followUp === 'question') {
       followUp = `<form class="pair-question" data-pair-form>
         <label for="pair-answer">Какое слово в этом раунде соответствовало переводу «${escapeHTML(target.translation)}»?</label>
-        <input id="pair-answer" class="answer-input" lang="en" value="${escapeHTML(round.answer)}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <input id="pair-answer" class="neo-input" lang="en" value="${escapeHTML(round.answer)}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
         <div><button class="btn primary" type="submit">Проверить</button>
         <button class="btn subtle" type="button" data-pair-skip>Пропустить</button></div>
       </form>`;

@@ -15,8 +15,8 @@ import {CATALOG_ID,CATALOG_URL,installCatalog,finishPendingCatalogActivation} fr
 import {copy,contextSources,courseSourcesHTML} from './credits.js';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
-import {PairsQuiz} from './pairs.js?v=59';
-const pairsQuiz = new PairsQuiz();
+import {PairsQuiz} from './pairs.js?v=60';
+const pairsQuiz = new PairsQuiz(word => speechButton(word.word,{id:word.id,className:'pair-speech'}));
 let speakingView, unmountSpeaking, speakingAccount;
 let bundledCatalog,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;
 const cloudStatus={mode:'guest',at:null,error:'',saving:false,localError:false};
