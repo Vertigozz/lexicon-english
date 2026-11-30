@@ -15,7 +15,7 @@ import {CATALOG_ID,CATALOG_URL,installCatalog,finishPendingCatalogActivation} fr
 import {copy,contextSources,courseSourcesHTML} from './credits.js';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
-import {PairsQuiz} from './pairs.js';
+import {PairsQuiz} from './pairs.js?v=59';
 const pairsQuiz = new PairsQuiz();
 let speakingView, unmountSpeaking, speakingAccount;
 let bundledCatalog,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;

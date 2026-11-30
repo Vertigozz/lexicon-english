@@ -15,7 +15,7 @@ export function selectPairs(words, progress, date) {
     const translation = word.translations.find(text => text.trim())?.trim();
     if (!translation) return [];
     return [{
-      id: word.id, word: word.word, translation,
+      id: word.id, word: word.word, translation, ipa: word.ipa?.trim(),
       answers: [word.word, ...(word.acceptedAnswers || [])],
       meanings: new Set([...word.translations, word.recallPrompt || ''].flatMap(translationKeys)),
       stage: record?.stage ?? -1,
@@ -125,7 +125,6 @@ export class PairsQuiz {
       <p class="pair-empty" data-pairs-empty hidden>Пока не набралось шести изученных слов с разными переводами. Пройдите ещё одно занятие и попробуйте снова.</p>
       ${round ? `
         <div class="pair-grid">
-          <span class="pair-language">Английский</span><span class="pair-language">Русский</span>
           ${round.english.map((pair, index) =>
             this.card(pair, 'en') + this.card(round.russian[index], 'ru')).join('')}
         </div>
@@ -141,8 +140,12 @@ export class PairsQuiz {
   }
 
   card(pair, side) {
-    const text = side === 'en' ? pair.word : pair.translation;
-    return `<button type="button" class="pair-card" lang="${side}" data-pair-card="${escapeHTML(pair.id)}" data-pair-side="${side}">${escapeHTML(text)}</button>`;
+    const english = side === 'en';
+    const text = english ? pair.word : pair.translation;
+    const ipa = english && pair.ipa?.replace(/^\/(.+)\/$|^\[(.+)\]$/u, '$1$2');
+    return `<button type="button" class="pair-card" lang="${side}" data-pair-card="${escapeHTML(pair.id)}" data-pair-side="${side}">
+      ${escapeHTML(text)}${ipa ? ` <span class="pair-ipa">(${escapeHTML(ipa)})</span>` : ''}
+    </button>`;
   }
 
   choose(button) {
@@ -189,15 +192,21 @@ export class PairsQuiz {
     const cards = [...this.cards.en, ...this.cards.ru];
     const animate = move && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const before = animate ? cards.map(card => card.getBoundingClientRect()) : [];
-    if (move) for (const card of cards) card.getAnimations().forEach(animation => animation.cancel());
+    if (move) {
+      for (const card of cards) {
+        for (const animation of card.getAnimations()) {
+          if (!('transitionProperty' in animation)) animation.cancel();
+        }
+      }
+    }
 
     for (const side of ['en', 'ru']) {
-      let nextRow = round.matched.length + 2;
+      let nextRow = round.matched.length + 1;
       for (const card of this.cards[side]) {
         const id = card.dataset.pairCard;
         const index = round.matched.indexOf(id);
         const selected = round.selected?.id === id && round.selected.side === side;
-        card.style.gridRow = index < 0 ? nextRow++ : index + 2;
+        card.style.gridRow = index < 0 ? nextRow++ : index + 1;
         card.disabled = index >= 0;
         card.dataset.state = index >= 0 ? 'matched'
           : round.wrong?.[side] === id ? 'wrong' : selected ? 'selected' : 'idle';
