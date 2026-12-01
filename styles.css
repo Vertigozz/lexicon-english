@@ -174,6 +174,7 @@ a.btn { text-decoration: none; }
 .study-card-pager .icon { width: 22px; height: 22px; }
 .study-answer-row { position: relative; }
 .study-answer-row .answer-input { display: block; }
+.study-answer-row + .btn { margin-top: 1rem; }
 .study-answer-row > .study-card-pager { inset-inline: calc(0px - var(--touch-size) - .35rem); }
 [data-study-card] { position: relative; touch-action: pan-y pinch-zoom; }
 .study-controls > .btn { margin-inline-start: auto; }
