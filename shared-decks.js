@@ -1,4 +1,4 @@
-import {validatePackage,mergePackage} from './core.js';
+import {validatePackage,mergePackage} from './core.js?v=62';
 export function installSharedDecks(state,rows){
  for(const row of rows){const errors=validatePackage(row.package).errors;if(errors.length)throw new Error('Колода в каталоге повреждена: '+errors[0]);}
  for(const row of rows){

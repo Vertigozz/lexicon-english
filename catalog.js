@@ -1,7 +1,18 @@
-import {validatePackage,makeEvent,appendEvent,mergePackage} from './core.js';
+import {isPhraseDeck,validatePackage,makeEvent,appendEvent,mergePackage} from './core.js?v=62';
 
 export const CATALOG_ID='english-b1b2-1000';
 export const CATALOG_URL='./data/english-b1b2-1000.json';
+export const PHRASE_CATALOG_ID='english-b1b2-phrases-200';
+export const PHRASE_CATALOG_URL='./data/english-b1b2-phrases-200.json';
+
+export function installPhraseCatalog(state,pkg){
+  if(!pkg||state.decks.some(deck=>deck.deck.id===PHRASE_CATALOG_ID))return false;
+  const {errors,warnings}=validatePackage(pkg);
+  if(errors.length||warnings.length||pkg.deck.id!==PHRASE_CATALOG_ID||!isPhraseDeck(pkg)||pkg.words.length!==200)
+    throw new Error('Встроенная колода фраз не прошла проверку.');
+  state.decks.push(structuredClone(pkg));
+  return true;
+}
 
 export function installCatalog(current,pkg){
   const report=validatePackage(pkg);

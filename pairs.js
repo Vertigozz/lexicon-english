@@ -1,4 +1,4 @@
-import {checkAnswer, normalize, shuffle} from './core.js';
+import {checkAnswer, isPhraseDeck, normalize, shuffle} from './core.js?v=62';
 
 const roundSize = 6;
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char =>
@@ -57,6 +57,7 @@ export class PairsQuiz {
       this.scope = scope;
     }
     this.root = root;
+    this.phrases = isPhraseDeck(deck);
     this.getPairs = () => selectPairs(deck?.words || []);
     root.addEventListener('click', event => {
       const button = event.target.closest('button');
@@ -107,7 +108,7 @@ export class PairsQuiz {
         <button class="btn primary" type="button" data-pair-start ${round ? '' : 'disabled'}>Новый раунд</button>
         ${round ? `<p class="pair-tally"><strong data-pair-count></strong> пар · очки <strong data-pair-points></strong></p>` : ''}
       </div>
-      <p class="pair-empty" ${round ? 'hidden' : ''}>Для раунда нужно шесть слов с разными переводами. Выберите другую колоду в настройках.</p>
+      <p class="pair-empty" ${round ? 'hidden' : ''}>Для раунда нужно шесть карточек с разными переводами. Выберите другую колоду в настройках.</p>
       ${round ? `
         <div class="pair-grid">
           ${round.english.map((pair, index) =>
@@ -235,16 +236,16 @@ export class PairsQuiz {
     const target = round.english.find(pair => round.mistakes.has(pair.id));
     let followUp = '';
     if (target && round.followUp === 'offer') {
-      followUp = '<button class="btn subtle" type="button" data-pair-follow-up>Попробовать вспомнить слово</button>';
+      followUp = '<button class="btn subtle" type="button" data-pair-follow-up>Попробовать вспомнить '+(this.phrases?'фразу':'слово')+'</button>';
     } else if (target && round.followUp === 'question') {
       followUp = `<form class="pair-question" data-pair-form>
-        <label for="pair-answer">Какое слово в этом раунде соответствовало переводу «${escapeHTML(target.translation)}»?</label>
+        <label for="pair-answer">${this.phrases?'Какая фраза':'Какое слово'} в этом раунде соответствовало переводу «${escapeHTML(target.translation)}»?</label>
         <input id="pair-answer" class="neo-input" lang="en" value="${escapeHTML(round.answer)}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
         <div><button class="btn primary" type="submit">Проверить</button>
         <button class="btn subtle" type="button" data-pair-skip>Пропустить</button></div>
       </form>`;
     } else if (target && round.followUp === 'checked') {
-      const correct = checkAnswer(round.answer, target.answers).correct;
+      const correct = checkAnswer(round.answer, target.answers, this.phrases).correct;
       followUp = `<p tabindex="-1" data-pair-answer-feedback>${correct ? 'Верно' : 'В этой паре было'} <strong lang="en">${escapeHTML(target.word)}</strong>.</p>`;
     }
     this.root.querySelector('[data-pair-results]').innerHTML = `<section class="pair-results">

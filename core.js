@@ -13,8 +13,13 @@ export function editDistance(a,b) {
   let row = Array.from({length:b.length+1},(_,i)=>i);
   for(let i=1;i<=a.length;i++){const next=[i]; for(let j=1;j<=b.length;j++) next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]!==b[j-1])); row=next;} return row[b.length];
 }
-export function checkAnswer(answer, accepted) {
-  const a=normalize(answer), targets=accepted.map(normalize);
+export const isPhraseDeck = pkg => pkg?.deck?.kind === 'phrases';
+export function normalizeAnswer(value, phrases = false) {
+  const text = normalize(value);
+  return phrases ? text.replace(/[’‘]/gu, "'").replace(/\s+/gu, ' ').replace(/[.?!…]+$/u, '').trimEnd() : text;
+}
+export function checkAnswer(answer, accepted, phrases = false) {
+  const a=normalizeAnswer(answer, phrases), targets=accepted.map(value=>normalizeAnswer(value, phrases));
   const correct=targets.includes(a);
   return {correct, typo:!correct && a.length>2 && targets.some(t=>t.length>2 && editDistance(a,t)===1)};
 }
@@ -105,8 +110,11 @@ export function validatePackage(pkg) {
   const errors=[],warnings=[];const err=(path,message)=>errors.push(`${path}: ${message}`);
   const str=x=>typeof x==='string'&&x.trim().length>0&&x.length<=10000;
   if(!pkg||typeof pkg!=='object')return {errors:['Корень файла: ожидается JSON-объект.'],warnings};
+  const phrases=isPhraseDeck(pkg);
+  const unit=phrases?'фраз':'слов';
   if(pkg.schemaVersion!==1)err('schemaVersion','поддерживается только версия 1');
   if(!pkg.deck||!['id','title','sourceLanguage','targetLanguage'].every(k=>str(pkg.deck[k])))err('deck','нужны id, title, sourceLanguage и targetLanguage');
+  if(pkg.deck?.kind!==undefined&&!['words','phrases'].includes(pkg.deck.kind))err('deck.kind','ожидается words или phrases');
   if(pkg.deck?.sourceLanguage!=='ru'||pkg.deck?.targetLanguage!=='en')err('deck','поддерживается направление ru → en');
   if(!Number.isInteger(pkg.deck?.version)||pkg.deck.version<1)err('deck.version','ожидается положительное целое число');
   if(!Array.isArray(pkg.words)||pkg.words.length===0||pkg.words.length>10000)return {errors:[...errors,'words: нужно от 1 до 10 000 слов.'],warnings};
@@ -115,7 +123,7 @@ export function validatePackage(pkg) {
     const p=`words[${i}]`;
     if(!w||typeof w!=='object'){err(p,'ожидается объект');return;}
     for(const k of ['id','word','ipa'])if(!str(w[k]))err(`${p}.${k}`,'обязательная строка');
-    if(ids.has(w.id))err(`${p}.id`,'ID слова повторяется');ids.add(w.id);
+    if(ids.has(w.id))err(`${p}.id`,'ID карточки повторяется');ids.add(w.id);
     if(!Number.isInteger(w.module)||w.module<1||w.module>1000)err(`${p}.module`,'номер от 1 до 1000');
     if(!Number.isInteger(w.position)||w.position<1||w.position>10)err(`${p}.position`,'позиция от 1 до 10');
     const pos=`${w.module}:${w.position}`;if(positions.has(pos))err(p,'позиция в модуле уже занята');positions.add(pos);counts[w.module]=(counts[w.module]||0)+1;
@@ -134,10 +142,11 @@ export function validatePackage(pkg) {
       if(str(c.en)){if(texts.has(normalize(c.en)))err(`${cp}.en`,'контекст повторяется у этого слова');texts.add(normalize(c.en));}
       if(!str(c.ru))err(`${cp}.ru`,'нужен полный русский перевод');
       if(!Array.isArray(c.acceptedAnswers)||!c.acceptedAnswers.length||!c.acceptedAnswers.every(str))err(`${cp}.acceptedAnswers`,'нужны допустимые ответы');
-      else if(!c.acceptedAnswers.some(a=>[w.word,...(Array.isArray(w.acceptedAnswers)?w.acceptedAnswers:[])].map(normalize).includes(normalize(a))))err(`${cp}.acceptedAnswers`,'ответ должен совпадать со словом или явно заданной словоформой в word.acceptedAnswers');
+      else if(phrases&&c.acceptedAnswers.some(answer=>!normalizeAnswer(answer,true)))err(`${cp}.acceptedAnswers`,'ответ должен содержать текст фразы');
+      else if(!phrases&&!c.acceptedAnswers.some(a=>[w.word,...(Array.isArray(w.acceptedAnswers)?w.acceptedAnswers:[])].map(normalize).includes(normalize(a))))err(`${cp}.acceptedAnswers`,'ответ должен совпадать со словом или явно заданной словоформой в word.acceptedAnswers');
     });
   });
-  for(const [m,n] of Object.entries(counts))if(n!==10)warnings.push(`Day ${String(m).padStart(3,'0')}: ${n}/10 слов — черновой модуль, тренировка недоступна.`);
+  for(const [m,n] of Object.entries(counts))if(n!==10)warnings.push(`Day ${String(m).padStart(3,'0')}: ${n}/10 ${unit} — черновой модуль, тренировка недоступна.`);
   return {errors,warnings};
 }
 export function mergePackage(existing,pkg) {

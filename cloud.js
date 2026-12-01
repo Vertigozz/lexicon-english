@@ -1,6 +1,6 @@
 import {cloudConfig} from './cloud-config.js';
 import {mergeStates,packState,unpackState,stateSignature} from './sync-state.js';
-import {validateBackup} from './core.js';
+import {validateBackup} from './core.js?v=62';
 
 export const configured=Boolean(cloudConfig.url&&cloudConfig.publishableKey);
 const CLOUD_TIMEOUT=12000;
