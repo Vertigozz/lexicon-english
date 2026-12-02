@@ -484,7 +484,7 @@ function dashboardUpcoming(){
   </section>`;
 }
 function dashboardDifficult(difficult,due){
-  const visible=difficult.slice(0,7),phraseDeck=phrases();
+  const visible=difficult.slice(0,8),phraseDeck=phrases();
   return `<section class="neo difficult-panel${visible.length?'':' dashboard-panel-empty'}">
     <div class="panel-title"><h2>${difficultLabel()}</h2>${visible.length?badge(formatCount(difficult.length)):''}</div>
     ${visible.length?visible.map(({wordId})=>{

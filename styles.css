@@ -729,6 +729,7 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   gap: .75rem;
 }
 .settings-material-actions .btn { justify-content: center; text-align: center; margin: 0; }
+.settings-material-actions a.btn.subtle { color: var(--text); }
 .material-info h3 { margin-top: 1rem; }
 .material-info :is(ul, ol) { margin: .65rem 0; padding-inline-start: 1.4rem; }
 .material-info li + li { margin-top: .5rem; }
