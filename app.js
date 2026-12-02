@@ -461,18 +461,40 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
   <div class="section-title"><h2>Ваш следующий шаг</h2><a href="#today">Весь план ${icon('arrow')}</a></div><div class="next-grid"><section class="neo task-card"><div class="task-top"><span class="tile-icon lavender">${icon('repeat')}</span>${badge(ready?(s.overdue?'Есть просроченные':'Время вспомнить'):'Всё по плану',ready?'warning':'success')}</div><h3>Повторить и закрепить</h3><p>${ready?`${day(next.module)} · R${next.stage+1}<br>${next.count} ${deckUnit()}, новые контексты.`:'Пока нет обязательных повторений.<br>После изучения они появятся здесь.'}</p><div class="task-footer"><span>${icon('clock')} ${ready?'~ 10 минут':'Интервалы 1 → 2 → 4 → 7 → 16'}</span>${ready||hardDue?'<a href="#today">К очереди</a>':''}</div></section><section class="neo task-card"><div class="task-top"><span class="tile-icon peach">${icon('spark')}</span>${badge(n?day(n):(phrases()?'Все фразы изучены':'Все слова изучены'),'muted')}</div><h3>${n?(phrases()?'Фразы для изучения':'Слова для изучения'):'Продолжайте повторять'}</h3><p>${n?`${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).slice(0,3).map(w=>esc(w.word)).join(' · ')}…<br>${ready?'Сначала закрепим предыдущие слова.':'Небольшой шаг к большому словарю.'}`:'Первичное изучение завершено.<br>Теперь слова проходят цикл SRS.'}</p><div class="task-footer"><span>${icon('book')} ${n?'Новый модуль':'Долговременная память'}</span>${n&&!ready&&!hardDue&&!pending?'<a href="#today">Открыть план</a>':''}</div></section></div>
   <section class="neo roadmap-preview"><div class="panel-title"><div><h2>Путь к ${deck().words.length} ${phrases()?'фразам':'словам'}</h2><p>Один модуль. Десять ${deckUnit()}. Ещё немного уверенности.</p></div><a class="text-link" href="#roadmap">Вся карта ${icon('arrow')}</a></div><div class="mini-modules">${Array.from({length:10},(_,i)=>miniModule(i+1)).join('')}</div><div class="roadmap-caption"><span><i class="dot blue-dot"></i> Следующий модуль</span><span><i class="dot"></i> Впереди</span><span class="caption-right">${s.learned} / ${new Set(deck().words.map(w=>w.module)).size} модулей</span></div></section>
   <div class="starter-note">${icon('info')} ${copy.courseNote(deck())} ${btn(deck().deck.id===CATALOG_ID?copy.about:copy.format,deck().deck.id===CATALOG_ID?'sources':'schema','text-btn')}</div></div>
-  <aside class="dashboard-aside"><section class="neo upcoming"><div class="panel-title"><h2>Ближайшие повторения</h2>${icon('clock')}</div>${reviewQueue(state,'9999-12-31').slice(0,3).map(m=>`<button class="upcoming-row" data-action="module" data-module="${m.module}"><span class="date-tile"><strong>${fmt(m.nextDate).split(' ')[0]}</strong><small>${fmt(m.nextDate).split(' ').slice(1).join(' ')}</small></span><span><strong>${day(m.module)}</strong><small>Повторение R${m.stage+1} · ${m.count} ${deckUnit()}</small></span>${icon('chevron')}</button>`).join('')||`<div class="empty-mini"><span class="empty-icon">${icon('calendar')}</span><p>Здесь появится ваш<br>личный график повторений</p></div>`}<div class="panel-foot">План подстраивается под вас</div></section>${dashboardDifficult(s.hard,hardDue)}</aside></div>`;
+  <aside class="dashboard-aside">${dashboardUpcoming()}${dashboardDifficult(s.hard,hardDue)}</aside></div>`;
+}
+function dashboardEmpty(symbol,title,description){
+  return `<div class="dashboard-empty">
+    <span class="dashboard-empty-icon">${icon(symbol)}</span>
+    <div><p class="dashboard-empty-title">${title}</p><p class="dashboard-empty-description">${description}</p></div>
+  </div>`;
+}
+function dashboardUpcoming(){
+  const upcoming=reviewQueue(state,'9999-12-31').slice(0,3);
+  return `<section class="neo upcoming${upcoming.length?'':' dashboard-panel-empty'}">
+    <div class="panel-title"><h2>Ближайшие повторения</h2>${upcoming.length?icon('clock'):''}</div>
+    ${upcoming.length?`${upcoming.map(m=>{
+      const [dayNumber,...month]=fmt(m.nextDate).split(' ');
+      return `<button class="upcoming-row" data-action="module" data-module="${m.module}">
+        <span class="date-tile"><strong>${dayNumber}</strong><small>${month.join(' ')}</small></span>
+        <span><strong>${day(m.module)}</strong><small>Повторение R${m.stage+1} · ${m.count} ${deckUnit()}</small></span>${icon('chevron')}
+      </button>`;
+    }).join('')}<div class="panel-foot">План подстраивается под вас</div>`:
+      dashboardEmpty('calendar','Повторений пока нет','После успешного изучения Lexicon назначит повторения и покажет здесь их даты.')}
+  </section>`;
 }
 function dashboardDifficult(difficult,due){
-  const visible=difficult.slice(0,7);
-  return `<section class="neo difficult-panel">
-    <div class="panel-title"><h2>${difficultLabel()}</h2>${badge(formatCount(difficult.length))}</div>
+  const visible=difficult.slice(0,7),phraseDeck=phrases();
+  return `<section class="neo difficult-panel${visible.length?'':' dashboard-panel-empty'}">
+    <div class="panel-title"><h2>${difficultLabel()}</h2>${visible.length?badge(formatCount(difficult.length)):''}</div>
     ${visible.length?visible.map(({wordId})=>{
       const word=deck().words.find(item=>item.id===wordId);
       return `<button class="hard-row" data-action="word" data-id="${esc(wordId)}">
         <strong lang="en">${esc(word?.word||wordId)}</strong><span>${esc(word?.translations[0])}</span>
       </button>`;
-    }).join(''):`<div class="gentle-empty">${icon('leaf')}<p>Пока всё получается.<br>Ошибки — тоже часть пути.</p></div>`}
+    }).join(''):dashboardEmpty('leaf',
+      phraseDeck?'Нет фраз для закрепления':'Нет слов для закрепления',
+      `После занятия здесь появятся ${phraseDeck?'фразы':'слова'}, в которых были ошибки. Их можно повторить отдельно.`)}
     ${difficult.length>visible.length?`<p class="panel-foot">Показано ${visible.length} из ${formatCount(difficult.length)}</p>`:''}
     ${visible.length?btn(`Повторить ${due?'('+due+')':''} ${icon('arrow')}`,'difficult','subtle full'):''}
   </section>`;
