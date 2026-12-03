@@ -980,4 +980,6 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   .dashboard-aside .dashboard-panel-empty { padding: 1rem; }
   .dashboard-empty { gap: .5625rem; }
   .dashboard-empty-icon { width: 2.125rem; height: 2.125rem; }
+  .roadmap-caption { flex-wrap: wrap; gap: 6px 10px; font-size: .8125rem; line-height: 1.4; }
+  .roadmap-caption .dot { flex-shrink: 0; }
 }
