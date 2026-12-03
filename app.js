@@ -34,7 +34,7 @@ const newDictionarySearch=()=>({query:'',status:'idle',results:[],error:'',reque
 const dictionary=newDictionarySearch(),overlayDictionary=newDictionarySearch();
 const dictionaryRoutes=['vocabulary','dictionary','favorites'];
 function dictionaryNavigation(){
-  return `<nav class="dictionary-navigation" aria-label="Разделы словаря">${[['vocabulary',phrases()?'Фразы колоды':'Слова колоды'],['dictionary','Найти перевод'],['favorites','Избранное']].map(([path,title])=>`<a href="#${path}"${route===path?' aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
+  return `<nav class="dictionary-navigation" aria-label="Разделы словаря">${[['vocabulary','Поиск по колоде'],['dictionary','Найти перевод'],['favorites','Избранное']].map(([path,title])=>`<a href="#${path}"${route===path?' aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
 }
 function sourceCredit(entry){
   if(entry.source_revision===null)return `<p class="dictionary-source">Учебная колода · ${esc(entry.source_title)}</p>`;
@@ -105,11 +105,11 @@ function dictionaryResults(dictionary){
       </article>`;
     }).join('')}`;
 }
-function dictionarySearchForm(id,query,{compact=false}={}){
-  return `<form id="${id}" class="${compact?'global-dictionary-search':''}" role="search" aria-label="${compact?'Быстрый поиск перевода':'Поиск в Викисловаре'}">
-    <label class="${compact?'sr-only':'field-label'}" for="${id}-query">${compact?'Найти перевод':'Английское слово'}</label>
-    <div class="dictionary-search"><input id="${id}-query" name="query" class="neo-input" type="search" lang="en" maxlength="80" required autocomplete="off" spellcheck="false" value="${esc(query)}" placeholder="${compact?'Найти перевод':'Например, bank'}"><button class="btn primary" type="submit">${compact?icon('search'):''} Найти перевод</button></div>
-    ${compact?'':'<p class="tiny">Текст запроса отправляется в Викисловарь. Каждое значение можно сохранить отдельно.</p>'}
+function dictionarySearchForm(id,query){
+  return `<form id="${id}" role="search" aria-label="Поиск в Викисловаре">
+    <label class="field-label" for="${id}-query">Английское слово или выражение</label>
+    <div class="dictionary-search"><input id="${id}-query" name="query" class="neo-input" type="search" lang="en" maxlength="80" required autocomplete="off" spellcheck="false" value="${esc(query)}" placeholder="Например, bank"><button class="btn primary" type="submit">Найти перевод</button></div>
+    <p class="tiny">Текст запроса отправляется в Викисловарь. Каждое значение можно сохранить отдельно.</p>
   </form>`;
 }
 function dictionaryPanel(id,search){
@@ -119,13 +119,13 @@ function externalDictionaryPage(){
   return `${heading('Найти перевод','Английские слова и выражения из Викисловаря.')}${dictionaryNavigation()}
     <section class="neo dictionary-panel">${dictionaryPanel('dictionary-search-form',dictionary)}</section>`;
 }
-let globalDictionaryQuery='';
 function openDictionaryOverlay(query,opener){
   overlayDictionary.request?.abort();
-  Object.assign(overlayDictionary,newDictionarySearch(),{query,status:'loading'});
+  Object.assign(overlayDictionary,newDictionarySearch(),{query});
   showModal('Найти перевод',`<div class="dictionary-panel dictionary-overlay">${dictionaryPanel('dictionary-overlay-form',overlayDictionary)}</div>`,true);
   modalOpener=opener;
-  searchDictionary(overlayDictionary,query);
+  $('#dictionary-overlay-form-query').focus({preventScroll:true});
+  if(query)searchDictionary(overlayDictionary,query);
 }
 function favoritesPage(){
   return `${heading('Избранное','Личная коллекция слов и выбранных переводов.')}${dictionaryNavigation()}
@@ -416,7 +416,7 @@ function headerProfile(){
   return `<a href="${href}" class="icon-btn header-profile${accountUser?' is-signed-in':''}" aria-label="${label}" title="${label}"${accountUser&&route==='profile'?' aria-current="page"':''}>${icon('user')}${accountUser?'<span class="profile-status" aria-hidden="true">'+icon('check')+'</span>':''}</a>`;
 }
 function shell(body){const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка',pairs:'Найти пары',speaking:'Разговорная практика'};
-  return `${sidebar()}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${reviewQueue(state).length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile()}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Вы офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
+  return `${sidebar()}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${reviewQueue(state).length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile()}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Вы офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
 }
 function heading(title,sub,action=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(new Intl.DateTimeFormat('ru',{weekday:'long',day:'numeric',month:'long',timeZone:state.settings.timeZone}).format(new Date()))}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action}</div>`;}
 function progressRing(value,label,sub){return `<div class="progress-ring" role="progressbar" aria-label="${esc(sub)}" aria-valuenow="${Math.round(value)}" aria-valuetext="${esc(label)}" style="--progress:${Math.max(0,Math.min(100,value))*3.6}deg"><div class="ring-center" aria-hidden="true"><strong>${label}</strong><span>${sub}</span></div></div>`;}
@@ -456,7 +456,7 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
     </div>
     ${progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
   </section>`}
-  ${speakingConfig.enabled?'<section class="neo speaking-entry"><div><h2>Разговорная практика</h2><p>Короткий голосовой звонок с AI-тьютором.</p></div><a class="btn subtle" href="#speaking">Открыть</a></section>':''}
+  ${speakingConfig.enabled?'<section class="neo speaking-entry"><div><h2>Разговорная практика</h2><p>Короткий голосовой звонок с AI-тьютором.</p></div><a class="text-btn" href="#speaking">Открыть практику</a></section>':''}
   <div class="stat-grid">
     <div class="neo stat">
       <span class="stat-icon blue">${icon('book')}</span>
@@ -516,7 +516,7 @@ function dashboardDifficult(difficult,due){
   </section>`;
 }
 function todayPage(){const s=stats(),hard=s.hard.filter(h=>h.date<=today()),n=nextModule(state);return `${heading('План на сегодня','Сначала закрепляем знакомое, затем открываем новое.',s.q.length||hard.length?btn(icon('repeat')+' Только повторения','reviews','subtle'):'')}<div class="today-summary"><div class="neo summary-number"><strong>${s.overdue}</strong><span>просрочено</span></div><div class="neo summary-number"><strong>${s.due}</strong><span>повторить сегодня</span></div><div class="neo summary-number"><strong>${hard.length}</strong><span>сложных ${deckUnit()}</span></div></div><section class="neo queue-panel"><div class="panel-title"><h2>Ваша очередь</h2>${badge(s.q.length+hard.length+' задач')}</div>${s.q.map(m=>`<div class="queue-row"><span class="tile-icon lavender">${icon('repeat')}</span><div class="queue-copy"><h3>${day(m.module)} <span>Повторение R${m.stage+1}</span></h3><p>${m.count} ${deckUnit()} · Active Recall + Fill in the Gaps</p></div><div class="queue-date">${badge(m.nextDate<today()?'Просрочено':'Сегодня',m.nextDate<today()?'danger':'warning')}<small>${fmt(m.nextDate,true)}</small></div>${btn('Повторить '+icon('arrow'),'review','primary small',`data-module="${m.module}" data-stage="${m.stage}"`)}</div>`).join('')}${hard.length?`<div class="queue-row"><span class="tile-icon peach">${icon('flag')}</span><div class="queue-copy"><h3>Точечная практика</h3><p>${hard.length} сложных ${deckUnit()} · дополнительная проверка</p></div>${btn('Закрепить','difficult','small')}</div>`:''}${!s.q.length&&!hard.length?`<div class="empty-state">${icon('check')}<h3>Все обязательные повторения выполнены</h3><p>Можно познакомиться с новыми словами или отдохнуть.</p></div>`:''}${n?`<div class="queue-row new-row"><span class="tile-icon blue">${icon('book')}</span><div class="queue-copy"><h3>${day(n)} <span>Новые слова</span></h3><p>${s.q.length||hard.length?'Откроется после обязательных повторений':(wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length+' слов · в своём темпе')}</p></div>${s.q.length||hard.length?'':btn('Начать '+icon('arrow'),'new','primary')}</div>`:''}</section><div class="notice">${icon('info')} Пропуск не обнуляет прогресс. Следующий срок будет рассчитан от дня, когда вы действительно завершите повторение.</div>`;}
-function vocabularyPage(){return `${heading('Ваш словарь',phrases()?'Фразы, к которым всегда можно вернуться.':'Слова, к которым всегда можно вернуться.',sharedDecks?.admin?btn(icon('upload')+' Загрузить колоду','import','subtle'):'')}${dictionaryNavigation()}<section class="neo vocabulary-panel"><div class="vocabulary-toolbar"><label class="search-field">${icon('search')}<input id="word-search" type="search" placeholder="${phrases()?'Найти фразу или перевод…':'Найти слово или перевод…'}" value="${esc(filters.search)}" aria-label="Поиск ${deckUnit()}"></label>${btn('Очистить поиск','clear-search','text-btn')}<select id="module-filter" class="neo-select" aria-label="Фильтр по модулю"><option value="">Все модули</option>${[...new Set(deck().words.map(w=>w.module))].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${String(n)===filters.module?'selected':''}>${day(n)}</option>`).join('')}</select><select id="status-filter" class="neo-select" aria-label="Статус изучения">${[['all',phrases()?'Все фразы':'Все слова'],['new','Не изучены'],['learned','Изучены'],['known','Уже знаю'],['hard','С ошибками']].map(([v,t])=>`<option value="${v}" ${v===filters.status?'selected':''}>${t}</option>`).join('')}</select></div><div class="table-head"><span>${phrases()?'ФРАЗА':'СЛОВО'}</span><span>ПЕРЕВОД</span><span>МОДУЛЬ</span><span>СТАТУС</span></div><div id="word-list">${wordList()}</div></section>`;}
+function vocabularyPage(){return `${heading('Ваш словарь',phrases()?'Фразы, к которым всегда можно вернуться.':'Слова, к которым всегда можно вернуться.',sharedDecks?.admin?btn(icon('upload')+' Загрузить колоду','import','subtle'):'')}${dictionaryNavigation()}<section class="neo vocabulary-panel"><div class="vocabulary-toolbar"><label class="search-field">${icon('search')}<input id="word-search" type="search" placeholder="${phrases()?'Найти фразу или перевод…':'Найти слово или перевод…'}" value="${esc(filters.search)}" aria-label="Поиск по колоде"></label>${btn('Очистить поиск','clear-search','text-btn')}<select id="module-filter" class="neo-select" aria-label="Фильтр по модулю"><option value="">Все модули</option>${[...new Set(deck().words.map(w=>w.module))].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${String(n)===filters.module?'selected':''}>${day(n)}</option>`).join('')}</select><select id="status-filter" class="neo-select" aria-label="Статус изучения">${[['all',phrases()?'Все фразы':'Все слова'],['new','Не изучены'],['learned','Изучены'],['known','Уже знаю'],['hard','С ошибками']].map(([v,t])=>`<option value="${v}" ${v===filters.status?'selected':''}>${t}</option>`).join('')}</select></div><div class="table-head"><span>${phrases()?'ФРАЗА':'СЛОВО'}</span><span>ПЕРЕВОД</span><span>МОДУЛЬ</span><span>СТАТУС</span></div><div id="word-list">${wordList()}</div></section>`;}
 function wordList(){const p=progress(),term=normalize(filters.search),errorIds=new Set(state.events.filter(e=>e.deckId===state.activeDeckId&&e.type==='attempt'&&!e.correct).map(e=>e.wordId));
   const words=deck().words.filter(w=>(!term||normalize(w.word+' '+w.translations.join(' ')).includes(term))&&(!filters.module||String(w.module)===filters.module)&&(filters.status==='all'||filters.status==='new'&&!p.known.has(w.id)&&p.wordProgress[w.id].stage<0||filters.status==='learned'&&(p.known.has(w.id)||p.wordProgress[w.id].stage>=0)||filters.status==='known'&&p.known.has(w.id)||filters.status==='hard'&&!p.known.has(w.id)&&errorIds.has(w.id)));
   return `<div class="list-count">Найдено ${words.length} из ${deck().words.length} ${deckUnit()}${words.length>150?' · показаны первые 150, уточните поиск':''}</div>${words.slice(0,150).map(w=>`<button class="word-row" data-action="word" data-id="${esc(w.id)}"><span><strong>${esc(w.word)}</strong><small>${esc(w.ipa)}</small></span><span>${esc(w.translations.join('; '))}</span><span class="word-module">${day(w.module)}</span><span>${badge(p.known.has(w.id)?'Уже знаю':p.difficult[w.id]?'Требует внимания':p.wordProgress[w.id].stage===5?'Цикл завершён':p.wordProgress[w.id].stage>=0?'На повторении':'Новое',p.known.has(w.id)||p.wordProgress[w.id].stage>=0?'success':p.difficult[w.id]?'warning':'muted')}</span></button>`).join('')||'<div class="empty-state"><h3>Таких слов пока нет</h3><p>Попробуйте другой запрос или измените фильтры.</p><button class="btn subtle" data-action="reset-filters">Сбросить фильтры</button></div>'}`;
@@ -714,10 +714,10 @@ async function showTurnedStudyCard(direction,focus){
     if(!card)return;
     card.dataset.turn=direction===1?'forward':'back';
     const target=focus==='answer'?$('#answer:not(:disabled)'):
-      focus==='next-word'?$('[data-action="next-word"]'):
+      focus==='next-word'?card.querySelector('.study-flip-front [data-study-flip]'):
       card.querySelector(`[data-direction="${direction}"]:not(:disabled)`)||
       card.querySelector('[data-direction]:not(:disabled)');
-    (target||card).focus({preventScroll:true});
+    (target?.closest('[inert]')?card.querySelector('.study-flip-front [data-study-flip]'):(target||card))?.focus({preventScroll:true});
   }finally{studyMoving=false;}
 }
 async function turnStudyCard(direction,focus){
@@ -775,9 +775,6 @@ function recallAnswer(session,word){
   return session.feedback.accepted.find(option=>normalizeAnswer(option,phrases())===normalizeAnswer(session.input,phrases()))??word.word;
 }
 let revealedStudyCard=null;
-function studyFlipHint(revealed){
-  return revealed?'Не спешите. Прочитайте примеры вслух.':'Вспомните значение, затем нажмите на карточку.';
-}
 function studyIntro(a,words){
   const w=words[a.studyIndex],key=`${a.id}:${a.studyIndex}:${w.id}`;
   const revealed=revealedStudyCard===key;
@@ -787,11 +784,14 @@ function studyIntro(a,words){
     <span>${day(a.module)} · ${phraseDeck?'Знакомство с фразами':'Знакомство со словами'}</span>${badge('Шаг 1 из 3','muted')}
   </div>
   <div class="study-container">
-    ${exerciseProgress(a.studyIndex+1,words.length,phraseDeck?'Фраза':'Слово')}
+    <div class="study-intro-toolbar">
+      ${exerciseProgress(a.studyIndex+1,words.length,phraseDeck?'Фраза':'Слово')}
+      ${btn(a.studyIndex===words.length-1?'К проверке '+icon('arrow'):(phraseDeck?'Следующая фраза ':'Следующее слово ')+icon('arrow'),'next-word',revealed?'primary':'text-btn')}
+    </div>
     <section class="study-flip" data-study-card data-flip-key="${esc(key)}" data-face="${revealed?'back':'front'}" tabindex="-1">
       <div class="study-flip-inner">
         <div class="neo word-study study-flip-face study-flip-front" ${revealed?'inert aria-hidden="true"':''}>
-          <h1><button type="button" class="study-flip-label" data-study-flip aria-label="Показать перевод: ${term}"><span lang="en">${term}</span></button></h1>
+          <h1><button type="button" class="study-flip-label" data-study-flip aria-label="Показать перевод: ${term}"><span lang="en">${term}</span><span class="btn primary study-reveal-action" aria-hidden="true">Показать перевод</span></button></h1>
         </div>
         <section class="neo word-study study-flip-face study-flip-back" ${revealed?'':'inert aria-hidden="true"'}>
           ${studyCardPager(a.studyIndex,words.length)}
@@ -813,10 +813,6 @@ function studyIntro(a,words){
         </section>
       </div>
     </section>
-    <div class="study-controls">
-      <span data-study-flip-hint>${studyFlipHint(revealed)}</span>
-      ${btn(a.studyIndex===words.length-1?'К проверке '+icon('arrow'):(phraseDeck?'Следующая фраза ':'Следующее слово ')+icon('arrow'),'next-word','primary')}
-    </div>
   </div>`;
 }
 
@@ -831,7 +827,9 @@ function flipStudyCard(card){
   face.querySelector('[data-study-flip]').focus({preventScroll:true});
   previous.inert=true;
   previous.setAttribute('aria-hidden','true');
-  $('[data-study-flip-hint]').textContent=studyFlipHint(revealed);
+  const next=card.previousElementSibling.querySelector('[data-action="next-word"]');
+  next.classList.toggle('primary',revealed);
+  next.classList.toggle('text-btn',!revealed);
 }
 function studyPage({animateAnswer,animateResult}={}){const a=state.session;if(!a)return `${heading('Время для английского','Небольшой шаг к свободному владению языком.')}<div class="empty-state neo"><h2>${phrases()?'Начнём с десяти фраз?':'Начнём с десяти слов?'}</h2><p>Сначала познакомимся, затем проверим, что запомнилось.</p>${btn('Начать тренировку '+icon('arrow'),'train','primary')}</div>`;
   if(a.phase==='result')return resultPage(a,animateResult===a.id);
@@ -1092,8 +1090,7 @@ function render(options={}){
   if(speakingView)clearSpeaking();
   app.dataset.route=route;
   const pages={dashboard,today:todayPage,vocabulary:vocabularyPage,dictionary:externalDictionaryPage,favorites:favoritesPage,roadmap:roadmapPage,statistics:statisticsPage,profile:profilePage,settings:settingsPage,study:()=>studyPage(options),speaking:speakingPage,pairs:pairsPage};
-  app.innerHTML=shell(dictionarySearchForm('global-dictionary-search',globalDictionaryQuery,{compact:true})+
-    (route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||dashboard)());
+  app.innerHTML=shell((route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||dashboard)());
   if(route==='pairs')pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),scope});
   if(route==='study')fitStudyWord();
   if(route==='speaking')mountSpeakingPage();
@@ -1101,6 +1098,7 @@ function render(options={}){
 }
 async function actions(action,el){
   if(action==='close')return closeModal();
+  if(action==='quick-lookup')return openDictionaryOverlay('',el);
   if(action==='translate-context'){
     if(route!=='study'||state.session?.phase!=='gaps'||!state.session.feedback)return;
     captureContextSelection();
@@ -1280,19 +1278,13 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   const form=e.target;
-  if(form.id==='global-dictionary-search'){
-    e.preventDefault();
-    globalDictionaryQuery=form.elements.query.value;
-    openDictionaryOverlay(globalDictionaryQuery,$('#global-dictionary-search-query'));
-    return;
-  }
   if(form.id==='dictionary-search-form'||form.id==='dictionary-overlay-form'){
     e.preventDefault();
     searchDictionary(form.id==='dictionary-overlay-form'?overlayDictionary:dictionary,form.elements.query.value);
     return;
   }
   if(e.target.id==='new-password-form'){e.preventDefault();const form=e.target,button=form.querySelector('button');button.disabled=true;cloud.updatePassword($('#new-password').value).then(()=>{closeModal();toast('Пароль обновлён.');}).catch(err=>authMessage(err.message)).finally(()=>button.disabled=false);return;}if(e.target.id==='answer-form'){e.preventDefault();if(state.session?.feedback)nextQuestion();else checkCurrent();}});
-document.addEventListener('input',e=>{if(e.target.id==='global-dictionary-search-query')globalDictionaryQuery=e.target.value;if(e.target.id==='dictionary-search-form-query')dictionary.query=e.target.value;if(e.target.id==='dictionary-overlay-form-query')overlayDictionary.query=e.target.value;if(e.target.id==='answer'){const a=state.session;if(!a)return;a.input=e.target.value;try{localStorage.setItem('lexicon-draft',JSON.stringify({sessionId:a.id,index:a.index,taskId:a.tasks[a.index]?.attemptId,phase:a.phase,input:a.input}));}catch{}clearTimeout(saveTimer);saveTimer=setTimeout(save,250);}if(e.target.id==='word-search'){filters.search=e.target.value;$('#word-list').innerHTML=wordList();}});
+document.addEventListener('input',e=>{if(e.target.id==='dictionary-search-form-query')dictionary.query=e.target.value;if(e.target.id==='dictionary-overlay-form-query')overlayDictionary.query=e.target.value;if(e.target.id==='answer'){const a=state.session;if(!a)return;a.input=e.target.value;try{localStorage.setItem('lexicon-draft',JSON.stringify({sessionId:a.id,index:a.index,taskId:a.tasks[a.index]?.attemptId,phase:a.phase,input:a.input}));}catch{}clearTimeout(saveTimer);saveTimer=setTimeout(save,250);}if(e.target.id==='word-search'){filters.search=e.target.value;$('#word-list').innerHTML=wordList();}});
 document.addEventListener('change',async e=>{const el=e.target;try{if(el.id==='import-file')await previewImport(el.files[0]);if(el.id==='restore-file')await previewRestore(el.files[0]);if(el.id==='module-filter'){filters.module=el.value;$('#word-list').innerHTML=wordList();}if(el.id==='status-filter'){filters.status=el.value;$('#word-list').innerHTML=wordList();}if(el.id==='deck-select'){if(state.session&&state.session.phase!=='result'){render();toast('Сначала завершите текущую тренировку.');return;}state.session=null;state.activeDeckId=el.value;filters={search:'',module:'',status:'all'};await save();render();}}catch(err){toast(err.message);}});
 document.addEventListener('keydown',e=>{const modal=$('[role="dialog"]');if(modal){
   if(e.key==='Escape')closeModal();if(e.key==='Tab'){const els=[...modal.querySelectorAll('button:not(:disabled),a[href],input,select,summary,[tabindex="0"]')].filter(x=>x.getClientRects().length),first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}return;}
