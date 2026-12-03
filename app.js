@@ -457,7 +457,23 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
     ${progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
   </section>`}
   ${speakingConfig.enabled?'<section class="neo speaking-entry"><div><h2>Разговорная практика</h2><p>Короткий голосовой звонок с AI-тьютором.</p></div><a class="btn subtle" href="#speaking">Открыть</a></section>':''}
-  <div class="stat-grid"><div class="neo stat"><span class="stat-icon blue">${icon('book')}</span><div><span>${learnedLabel()}</span><strong>${s.learnedWords}<small>из ${deck().words.length} · уже знаю: ${s.knownWords}</small></strong></div></div><div class="neo stat"><span class="stat-icon violet">${icon('repeat')}</span><div><span>Повторить сегодня</span><strong>${s.due}<small>${s.overdue?'ещё '+s.overdue+' просрочено':'по вашему плану'}</small></strong></div></div><div class="neo stat"><span class="stat-icon green">${icon('check')}</span><div><span>Модулей пройдено</span><strong>${s.learned}<small>из ${new Set(deck().words.map(w=>w.module)).size} загруженных</small></strong></div></div></div>
+  <div class="stat-grid">
+    <div class="neo stat">
+      <span class="stat-icon blue">${icon('book')}</span>
+      <div><span>${learnedLabel()}</span><strong>${s.learnedWords}<small>из ${deck().words.length} · уже знаю: ${s.knownWords}</small></strong></div>
+      <img class="stat-art" src="./images/stat-studied.webp" alt="">
+    </div>
+    <div class="neo stat">
+      <span class="stat-icon violet">${icon('repeat')}</span>
+      <div><span>Повторить сегодня</span><strong>${s.due}<small>${s.overdue?'ещё '+s.overdue+' просрочено':'по вашему плану'}</small></strong></div>
+      <img class="stat-art" src="./images/stat-review.webp" alt="">
+    </div>
+    <div class="neo stat">
+      <span class="stat-icon green">${icon('check')}</span>
+      <div><span>Модулей пройдено</span><strong>${s.learned}<small>из ${new Set(deck().words.map(w=>w.module)).size} загруженных</small></strong></div>
+      <img class="stat-art" src="./images/stat-modules.webp" alt="">
+    </div>
+  </div>
   <div class="section-title"><h2>Ваш следующий шаг</h2><a href="#today">Весь план ${icon('arrow')}</a></div><div class="next-grid"><section class="neo task-card"><div class="task-top"><span class="tile-icon lavender">${icon('repeat')}</span>${badge(ready?(s.overdue?'Есть просроченные':'Время вспомнить'):'Всё по плану',ready?'warning':'success')}</div><h3>Повторить и закрепить</h3><p>${ready?`${day(next.module)} · R${next.stage+1}<br>${next.count} ${deckUnit()}, новые контексты.`:'Пока нет обязательных повторений.<br>После изучения они появятся здесь.'}</p><div class="task-footer"><span>${icon('clock')} ${ready?'~ 10 минут':'Интервалы 1 → 2 → 4 → 7 → 16'}</span>${ready||hardDue?'<a href="#today">К очереди</a>':''}</div></section><section class="neo task-card"><div class="task-top"><span class="tile-icon peach">${icon('spark')}</span>${badge(n?day(n):(phrases()?'Все фразы изучены':'Все слова изучены'),'muted')}</div><h3>${n?(phrases()?'Фразы для изучения':'Слова для изучения'):'Продолжайте повторять'}</h3><p>${n?`${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).slice(0,3).map(w=>esc(w.word)).join(' · ')}…<br>${ready?'Сначала закрепим предыдущие слова.':'Небольшой шаг к большому словарю.'}`:'Первичное изучение завершено.<br>Теперь слова проходят цикл SRS.'}</p><div class="task-footer"><span>${icon('book')} ${n?'Новый модуль':'Долговременная память'}</span>${n&&!ready&&!hardDue&&!pending?'<a href="#today">Открыть план</a>':''}</div></section></div>
   <section class="neo roadmap-preview"><div class="panel-title"><div><h2>Путь к ${deck().words.length} ${phrases()?'фразам':'словам'}</h2><p>Один модуль. Десять ${deckUnit()}. Ещё немного уверенности.</p></div><a class="text-link" href="#roadmap">Вся карта ${icon('arrow')}</a></div><div class="mini-modules">${Array.from({length:10},(_,i)=>miniModule(i+1)).join('')}</div><div class="roadmap-caption"><span><i class="dot blue-dot"></i> Следующий модуль</span><span><i class="dot"></i> Впереди</span><span class="caption-right">${s.learned} / ${new Set(deck().words.map(w=>w.module)).size} модулей</span></div></section>
   <div class="starter-note">${icon('info')} ${copy.courseNote(deck())} ${btn(deck().deck.id===CATALOG_ID?copy.about:copy.format,deck().deck.id===CATALOG_ID?'sources':'schema','text-btn')}</div></div>
