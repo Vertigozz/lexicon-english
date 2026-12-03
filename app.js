@@ -727,6 +727,7 @@ async function turnStudyCard(direction,focus){
     const index=a.studyIndex+direction;
     if(index<0||index>=a.wordIds.length)return;
     a.studyIndex=index;
+    revealedStudyCard=null;
   }else{
     const index=a.index+direction;
     if(a.tasks[index]?.type!==a.phase)return;
@@ -773,11 +774,70 @@ document.addEventListener('pointerdown',event=>{
 function recallAnswer(session,word){
   return session.feedback.accepted.find(option=>normalizeAnswer(option,phrases())===normalizeAnswer(session.input,phrases()))??word.word;
 }
+let revealedStudyCard=null;
+function studyFlipHint(revealed){
+  return revealed?'Не спешите. Прочитайте примеры вслух.':'Вспомните значение, затем нажмите на карточку.';
+}
+function studyIntro(a,words){
+  const w=words[a.studyIndex],key=`${a.id}:${a.studyIndex}:${w.id}`;
+  const revealed=revealedStudyCard===key;
+  const term=esc(w.word),phraseDeck=phrases();
+  return `<div class="study-top">
+    <button class="text-btn" data-action="pause">${icon('chevron','back-icon')} Сохранить и выйти</button>
+    <span>${day(a.module)} · ${phraseDeck?'Знакомство с фразами':'Знакомство со словами'}</span>${badge('Шаг 1 из 3','muted')}
+  </div>
+  <div class="study-container">
+    ${exerciseProgress(a.studyIndex+1,words.length,phraseDeck?'Фраза':'Слово')}
+    <section class="study-flip" data-study-card data-flip-key="${esc(key)}" data-face="${revealed?'back':'front'}" tabindex="-1">
+      <div class="study-flip-inner">
+        <div class="neo word-study study-flip-face study-flip-front" ${revealed?'inert aria-hidden="true"':''}>
+          <h1><button type="button" class="study-flip-label" data-study-flip aria-label="Показать перевод: ${term}"><span lang="en">${term}</span></button></h1>
+        </div>
+        <section class="neo word-study study-flip-face study-flip-back" ${revealed?'':'inert aria-hidden="true"'}>
+          ${studyCardPager(a.studyIndex,words.length)}
+          <div class="word-label">${phraseDeck?'ФРАЗА':'СЛОВО'} ${String(a.studyIndex+1).padStart(2,'0')}</div>
+          <div class="word-head">
+            <h1><button type="button" class="study-flip-label" data-study-flip aria-label="Скрыть перевод: ${term}"><span lang="en">${term}</span></button></h1>
+            ${studyCardActions(w,{bookmark:true})}
+          </div>
+          <div class="ipa">${esc(w.ipa)}</div>
+          ${phraseDeck&&w.topic?`<p class="tiny">${esc(w.topic)}</p>`:''}
+          <p class="word-translation">${esc(w.translations.join('; '))}</p>
+          <div class="known-word-action">
+            ${btn(icon('check')+' Уже знаю','known-word','subtle',`data-id="${esc(w.id)}"`)}
+            <small>Исключить из упражнений и повторений</small>
+          </div>
+          <div class="divider"></div>
+          <div class="word-examples">${w.examples.map(e=>`<div><p lang="en">${esc(e.en)}</p>${e.ru?`<span>${esc(e.ru)}</span>`:''}</div>`).join('')}</div>
+          ${w.collocations?.length?`<div class="tags">${w.collocations.map(x=>badge(esc(x),'muted')).join('')}</div>`:''}
+        </section>
+      </div>
+    </section>
+    <div class="study-controls">
+      <span data-study-flip-hint>${studyFlipHint(revealed)}</span>
+      ${btn(a.studyIndex===words.length-1?'К проверке '+icon('arrow'):(phraseDeck?'Следующая фраза ':'Следующее слово ')+icon('arrow'),'next-word','primary')}
+    </div>
+  </div>`;
+}
+
+function flipStudyCard(card){
+  const revealed=card.dataset.face==='front';
+  const face=card.querySelector(revealed?'.study-flip-back':'.study-flip-front');
+  const previous=card.querySelector(revealed?'.study-flip-front':'.study-flip-back');
+  revealedStudyCard=revealed?card.dataset.flipKey:null;
+  card.dataset.face=revealed?'back':'front';
+  face.inert=false;
+  face.removeAttribute('aria-hidden');
+  face.querySelector('[data-study-flip]').focus({preventScroll:true});
+  previous.inert=true;
+  previous.setAttribute('aria-hidden','true');
+  $('[data-study-flip-hint]').textContent=studyFlipHint(revealed);
+}
 function studyPage({animateAnswer,animateResult}={}){const a=state.session;if(!a)return `${heading('Время для английского','Небольшой шаг к свободному владению языком.')}<div class="empty-state neo"><h2>${phrases()?'Начнём с десяти фраз?':'Начнём с десяти слов?'}</h2><p>Сначала познакомимся, затем проверим, что запомнилось.</p>${btn('Начать тренировку '+icon('arrow'),'train','primary')}</div>`;
   if(a.phase==='result')return resultPage(a,animateResult===a.id);
   if(a.exhausted)return `${heading('Все оставшиеся задания выполнены','Посмотрите результат занятия.')}<div class="empty-state neo">${btn('Посмотреть результат','complete-session','primary')}</div>`;
   const words=a.wordIds.map(id=>deck().words.find(w=>w.id===id));
-  if(a.phase==='study'){const w=words[a.studyIndex];return `<div class="study-top"><button class="text-btn" data-action="pause">${icon('chevron','back-icon')} Сохранить и выйти</button><span>${day(a.module)} · ${phrases()?'Знакомство с фразами':'Знакомство со словами'}</span>${badge('Шаг 1 из 3','muted')}</div><div class="study-container">${exerciseProgress(a.studyIndex+1,words.length,phrases()?'Фраза':'Слово')}<section class="neo word-study" data-study-card tabindex="-1">${studyCardPager(a.studyIndex,words.length)}<div class="word-label">${phrases()?'ФРАЗА':'СЛОВО'} ${String(a.studyIndex+1).padStart(2,'0')}</div><div class="word-head"><h1 lang="en">${esc(w.word)}</h1>${studyCardActions(w,{bookmark:true})}</div><div class="ipa">${esc(w.ipa)}</div>${phrases()&&w.topic?`<p class="tiny">${esc(w.topic)}</p>`:''}<p class="word-translation">${esc(w.translations.join('; '))}</p><div class="known-word-action">${btn(icon('check')+' Уже знаю','known-word','subtle',`data-id="${esc(w.id)}"`)}<small>Исключить из упражнений и повторений</small></div><div class="divider"></div><div class="word-examples">${w.examples.map(e=>`<div><p lang="en">${esc(e.en)}</p>${e.ru?`<span>${esc(e.ru)}</span>`:''}</div>`).join('')}</div>${w.collocations?.length?`<div class="tags">${w.collocations.map(x=>badge(esc(x),'muted')).join('')}</div>`:''}</section><div class="study-controls"><span>Не спешите. Прочитайте примеры вслух.</span>${btn(a.studyIndex===words.length-1?'К проверке '+icon('arrow'):(phrases()?'Следующая фраза ':'Следующее слово ')+icon('arrow'),'next-word','primary')}</div></div>`;}
+  if(a.phase==='study')return studyIntro(a,words);
   const t=a.tasks[a.index],w=deck().words.find(w=>w.id===t.wordId),c=t.type==='gaps'?w.clozeItems.find(c=>c.id===t.exerciseId):null;
   const {index:ix,total}=studyPosition(a);
   if(c&&!state.events.some(e=>e.type==='context_shown'&&e.sessionId===a.id&&e.exerciseId===c.id)){log('context_shown',{sessionId:a.id,exerciseId:c.id,wordId:w.id});save();}
@@ -1011,6 +1071,7 @@ function pairsPage(){
 }
 function render(options={}){
   if(!authReady)return;
+  if(route!=='study'||state.session?.phase!=='study')revealedStudyCard=null;
   document.documentElement.dataset.theme=state.settings.theme;
   const app=$('#app');
   const recovering=Boolean(accountUser && recoveryUser===accountUser.id);
@@ -1204,7 +1265,19 @@ async function actions(action,el){
   if(action==='confirm-reset'){state.events=state.events.filter(e=>e.deckId!==state.activeDeckId);if(state.session?.deckId===state.activeDeckId)state.session=null;if(el.dataset.mode==='delete-deck'){state.decks=state.decks.filter(d=>d.deck.id!==state.activeDeckId);state.activeDeckId=state.decks[0].deck.id;}try{localStorage.removeItem('lexicon-draft');}catch{}await save();closeModal();navigate('dashboard');return toast('Готово. Можно начать заново.');}
   if(action==='help')return showModal('Десять слов. Пять повторений.',`<div class="help-steps"><div><span>01</span><section><h3>Познакомьтесь</h3><p>10 слов, транскрипции, переводы и живые примеры.</p></section></div><div><span>02</span><section><h3>Вспомните сами</h3><p>Переведите с русского на английский и заполните пропуски. Нужны 80% отдельно в каждом упражнении. «Уже знаю» исключает слово из урока и SRS; новые слова взамен не добавляются.</p></section></div><div><span>03</span><section><h3>Возвращайтесь к знакомому</h3><p>Повторяйте через 1, 2, 4, 7 и 16 дней после предыдущего успешного этапа. Пропуски сдвигают план, а не обнуляют его.</p></section></div></div><div class="notice">Без аккаунта прогресс хранится в этом браузере. Войдите через иконку профиля, чтобы продолжать занятия на других устройствах. Резервную копию можно скачать в любое время.</div>`);
 }
-document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el&&!el.disabled){e.preventDefault();actions(el.dataset.action,el).catch(err=>{console.error(err);toast('Не удалось выполнить действие. '+err.message);});}if(e.target.classList.contains('modal-backdrop'))closeModal();});
+const studyInteractive='button,a,input,select,textarea,label,summary,[contenteditable]';
+let swipedStudyCard;
+document.addEventListener('click',e=>{
+  const card=e.target.closest('[data-flip-key]');
+  if(card&&!studyMoving&&!(swipedStudyCard===card&&e.detail>0)&&
+      (e.target.closest('[data-study-flip]')||(!e.target.closest(studyInteractive)&&window.getSelection()?.isCollapsed))){
+    flipStudyCard(card);
+    return;
+  }
+  const el=e.target.closest('[data-action]');
+  if(el&&!el.disabled){e.preventDefault();actions(el.dataset.action,el).catch(err=>{console.error(err);toast('Не удалось выполнить действие. '+err.message);});}
+  if(e.target.classList.contains('modal-backdrop'))closeModal();
+});
 document.addEventListener('submit',e=>{
   const form=e.target;
   if(form.id==='global-dictionary-search'){
@@ -1239,8 +1312,10 @@ $('.skip-link').addEventListener('click',e=>{
 });
 let studySwipe;
 document.addEventListener('pointerdown',event=>{
+  swipedStudyCard=null;
   const card=event.target.closest('[data-study-card]');
-  if(event.isPrimary&&event.pointerType==='touch'&&card&&!event.target.closest('button,input,textarea,select,a,label')){
+  if(event.isPrimary&&event.pointerType==='touch'&&card&&
+      (!event.target.closest(studyInteractive)||event.target.closest('.study-flip-front'))){
     studySwipe={id:event.pointerId,card,x:event.clientX,y:event.clientY};
   }
 });
@@ -1250,6 +1325,7 @@ document.addEventListener('pointerup',event=>{
   const {card,x,y}=studySwipe,dx=event.clientX-x,dy=event.clientY-y;
   studySwipe=null;
   if(card.isConnected&&Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.4){
+    swipedStudyCard=card;
     turnStudyCard(dx<0?1:-1);
   }
 });
