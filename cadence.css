@@ -1,0 +1,579 @@
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/fraunces-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/fraunces-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/lora-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/lora-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/lora-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/lora-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Share the day theme across the learning pages and their dialogs. */
+:root:not([data-theme=dark]):has(:where(
+  #app:is([data-route=dashboard], [data-route=today], [data-route=vocabulary], [data-route=dictionary],
+    [data-route=favorites], [data-route=roadmap], [data-route=statistics], [data-route=settings]),
+  #app[data-route=study] .study-flip
+)) {
+  --day-canvas: #f7f5ef;
+  --day-canvas-ink: #242b25;
+  --day-canvas-line: #d8d6ca;
+  --bg: #efece3;
+  --surface: #fcfbf7;
+  --text: #242b25;
+  --muted: #545d54;
+  --accent: #214f40;
+  --accent-hover: #173c30;
+  --accent-soft: #dfece6;
+  --on-accent: #fcfbf7;
+  --line: #d8d6ca;
+  --control-border: #787f74;
+  --track: #dedfd4;
+  --shadow: #242b2526;
+  --day-card-shadow: none;
+  --raised: none;
+  --inset: none;
+  --radius: 22px;
+  --heading-font: 'Lora', Georgia, serif;
+  --word-font: 'Fraunces', Georgia, serif;
+
+  & :is(.workspace, .sidebar) :focus-visible,
+  & #modal-root :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  & .workspace .search-field input:focus-visible {
+    outline: none;
+  }
+
+  & .neo {
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: none;
+  }
+
+  & :is(.btn.primary, .btn.subtle) {
+    border-radius: 999px;
+    box-shadow: none;
+  }
+
+  & .btn.subtle {
+    background: var(--surface);
+    border: 1px solid var(--control-border);
+  }
+
+  & :is(.btn.subtle:hover, .entry-action > .icon-btn:hover) {
+    background: var(--accent-soft);
+  }
+
+  & .sidebar {
+    background: var(--day-canvas);
+    border-color: var(--line);
+    box-shadow: none;
+  }
+
+  & .sidebar .nav-item.active::before {
+    background: var(--accent);
+  }
+
+  & .page-heading {
+    margin-bottom: clamp(1.125rem, 2.6vw, 2rem);
+  }
+
+  & :is(.page-heading h1, .hero h2, .speaking-entry h2, .panel-title h2, .section-title h2,
+    .task-card h3, .queue-copy h3, .roadmap-explainer h2, .final-card h2, .stats-layout h2,
+    .settings-panel h2, .settings-material-group h3, .modal h2, .material-info h3) {
+    font-family: var(--heading-font);
+    font-weight: 600;
+    letter-spacing: -.025em;
+  }
+
+  & .page-heading h1 {
+    font-size: clamp(1.625rem, 3.3vw, 3.125rem);
+    line-height: 1.14;
+    max-width: 29ch;
+    text-wrap: balance;
+  }
+
+  & .workspace :is(.eyebrow, .page-heading p) {
+    color: var(--muted);
+  }
+
+  & .eyebrow {
+    font-size: .8125rem;
+    margin-bottom: .6rem;
+  }
+
+  & :is(.queue-panel, .vocabulary-panel, .dictionary-panel:not(.dictionary-overlay), .settings-panel, .stats-layout > .neo, .roadmap-explainer) {
+    padding: clamp(1rem, 2.7vw, 2rem);
+  }
+
+  & :is(.search-field, .neo-input, .neo-select) {
+    background-color: var(--surface);
+    border-color: var(--control-border);
+    box-shadow: none;
+  }
+
+  & :is(.search-field input, .neo-input)::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  & .search-field:focus-within {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  & :is(.summary-number > span, .queue-date small, .setting-row small, .settings-panel .tiny,
+    .modal-intro, .modal > p, .module-word-list span, .preview-word-grid span) {
+    font-size: .875rem;
+    line-height: 1.5;
+  }
+
+  & :is(.setting-row strong, .queue-copy h3, .modal p:not([class]), .modal li) {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  & :is(.queue-copy, .setting-row > div, .page-heading > div) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & .setting-row .switch {
+    flex-shrink: 0;
+  }
+
+  & .workspace .notice {
+    background-color: var(--accent-soft);
+    color: var(--text);
+  }
+
+  & .workspace .notice.error {
+    background-color: #f1e2db;
+  }
+
+  & .badge:not(.muted, .success, .warning, .danger) {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  & .dictionary-navigation a {
+    border-radius: 999px;
+    background: var(--surface);
+  }
+
+  & .dictionary-navigation a[aria-current=page] {
+    background: var(--accent-soft);
+    text-decoration: underline;
+  }
+
+  & :is(.dictionary-entry h2[lang=en], .word-detail .word-head h3[lang=en]) {
+    font-family: var(--word-font);
+    font-weight: 600;
+  }
+
+  & :is(.dictionary-entry, .word-list, .modal, .section-title) :is(a:not(.btn), .text-btn),
+  & :is(.chart-details summary, .vocabulary-toolbar .text-btn) {
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+
+  & :is(.module-card.current, .queue-row.new-row .tile-icon) {
+    background: var(--accent-soft);
+  }
+
+  & .module-card.current {
+    border-color: var(--accent);
+  }
+
+  & .module-card .icon {
+    flex-shrink: 0;
+  }
+
+  & .stage-row .track {
+    background: var(--track);
+  }
+
+  & .modal-backdrop {
+    background: #242b2566;
+    backdrop-filter: none;
+  }
+
+  & .modal.neo {
+    padding: clamp(1rem, 3vw, 1.75rem);
+    box-shadow: 0 10px 32px #242b251f;
+    overflow-wrap: anywhere;
+  }
+
+  & .modal-header {
+    align-items: flex-start;
+  }
+
+  & .modal-header h2 {
+    font-size: clamp(1.25rem, 2.6vw, 1.75rem);
+    line-height: 1.25;
+  }
+
+  & .modal-header > button {
+    flex: none;
+  }
+
+  & :is(.modal .word-head, .favorite-entry-header) {
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 767px) {
+    & .today-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .625rem;
+    }
+
+    & .summary-number {
+      padding: .75rem;
+    }
+
+    & .summary-number:last-child {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: baseline;
+    }
+  }
+
+  & .modal :is(.module-word-list, .preview-word-grid) > button {
+    background: var(--bg);
+    border-color: var(--line);
+    box-shadow: none;
+  }
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .dashboard-layout {
+  column-gap: clamp(1.25rem, 2.25vw, 2.25rem);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero {
+  min-height: 0;
+  background: var(--surface);
+  padding: clamp(1rem, 2.65vw, 2.125rem);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero h2 {
+  font-size: clamp(1.375rem, 2.45vw, 2.125rem);
+  line-height: 1.2;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero-actions {
+  margin: 1rem 0 0;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero-actions > .btn {
+  min-height: 48px;
+  padding-inline: 1rem;
+  justify-content: center;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .progress-ring,
+:root:not([data-theme=dark]) [data-route=dashboard] .progress-ring::before {
+  box-shadow: none;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .progress-ring::before {
+  background: var(--surface);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero:is(.resume-hero, .review-hero) {
+  grid-template-columns: minmax(0, 1fr) min(30%, 12rem);
+  column-gap: clamp(.5rem, 2vw, 1.5rem);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero.resume-hero {
+  grid-template-areas: 'title art' 'position art' 'progress art' 'action art';
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .hero :is(.resume-art, .review-hero-art) {
+  position: static;
+  z-index: auto;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: auto;
+  max-height: 11rem;
+  object-fit: contain;
+  mask-image: none;
+  opacity: .7;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .resume-art {
+  grid-area: art;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .speaking-entry {
+  background: #dfece6;
+  padding: clamp(1rem, 2.3vw, 1.5rem);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .upcoming {
+  background: #f2e9d3;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .difficult-panel {
+  background: #f1e2db;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] :is(.speaking-entry > .text-btn, .starter-note .text-btn, .section-title a, .text-link, .task-footer a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .stat {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 31%);
+  grid-template-areas: 'icon art' 'label label';
+  gap: .55rem;
+  padding: .875rem;
+  background: var(--surface);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .stat .stat-icon {
+  grid-area: icon;
+  align-self: center;
+  background: var(--bg);
+  color: var(--accent);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .stat > div {
+  grid-area: label;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .stat > div > span,
+:root:not([data-theme=dark]) [data-route=dashboard] .stat strong small {
+  font-size: .875rem;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .stat-art {
+  grid-area: art;
+  position: static;
+  z-index: auto;
+  inset: auto;
+  width: 100%;
+  height: 3.125rem;
+  transform: none;
+  mask-image: none;
+  opacity: .72;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] :is(.task-card, .roadmap-preview) {
+  background: var(--surface);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .module-mini {
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .module-mini.next {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] :is(.module-mini > span, .roadmap-caption, .starter-note, .panel-foot, .upcoming-row small) {
+  font-size: .8125rem;
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .upcoming-row {
+  min-height: var(--touch-size);
+}
+
+:root:not([data-theme=dark]) [data-route=dashboard] .roadmap-caption {
+  flex-wrap: wrap;
+  gap: .375rem .75rem;
+  line-height: 1.4;
+}
+
+:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) .study-intro-toolbar {
+  margin-bottom: clamp(.75rem, 2vw, 1.25rem);
+}
+
+:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) .study-intro-toolbar .exercise-progress .track {
+  background: var(--track);
+}
+
+:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) .study-intro-toolbar .exercise-progress .track i {
+  background: var(--accent);
+}
+
+:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) :is(.study-top > .text-btn, .study-intro-toolbar > .text-btn) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+:root:not([data-theme=dark]) .study-flip .word-study {
+  background: var(--surface);
+}
+
+:root:not([data-theme=dark]) .study-flip h1 {
+  font-family: var(--word-font);
+  font-size: clamp(2.125rem, 6vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -.04em;
+}
+
+:root:not([data-theme=dark]) .study-flip-front {
+  min-height: clamp(16rem, 34vw, 23rem);
+}
+
+:root:not([data-theme=dark]) .study-flip-front .study-flip-label {
+  gap: 1.5rem;
+  padding: clamp(1rem, 3vw, 2.25rem);
+}
+
+:root:not([data-theme=dark]) .study-flip-front .study-flip-label > [lang=en] {
+  max-width: 100%;
+  text-wrap: balance;
+}
+
+:root:not([data-theme=dark]) .study-flip-front .study-reveal-action {
+  min-height: 48px;
+  padding-inline: 1.2rem;
+  font-family: var(--font);
+  line-height: 1.25;
+}
+
+:root:not([data-theme=dark]) #app .study-flip-label:focus-visible {
+  outline-offset: -3px;
+}
+
+:root:not([data-theme=dark]) .study-flip-back .word-head {
+  margin-inline: 0;
+  flex-wrap: wrap;
+}
+
+:root:not([data-theme=dark]) .study-flip-back .word-head h1 {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+}
+
+:root:not([data-theme=dark]) .study-flip-back .entry-action > .icon-btn {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: none;
+}
+
+:root:not([data-theme=dark]) .study-flip-back .study-flip-label {
+  max-width: 100%;
+}
+
+:root:not([data-theme=dark]) .study-flip-back .word-translation {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1120px) {
+  :root:not([data-theme=dark]) [data-route=dashboard] .stat {
+    grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 26%);
+    grid-template-areas: 'icon art' 'label label';
+  }
+}
+
+@media (max-width: 767px) {
+  :root:not([data-theme=dark]):has(:where(#app[data-route=dashboard], #app[data-route=study] .study-flip)) .workspace {
+    padding-inline: clamp(.75rem, 4vw, 1.125rem);
+  }
+
+  :root:not([data-theme=dark]) [data-route=dashboard] .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem;
+  }
+
+  :root:not([data-theme=dark]) [data-route=dashboard] .stat:last-child {
+    grid-column: 1 / -1;
+    grid-template-areas: 'icon art' 'label art';
+  }
+
+  :root:not([data-theme=dark]) [data-route=dashboard] .stat:last-child .stat-art {
+    align-self: center;
+  }
+
+  :root:not([data-theme=dark]) [data-route=dashboard] .hero.resume-hero {
+    grid-template-areas: 'title title' 'position art' 'progress art' 'action action';
+  }
+
+  :root:not([data-theme=dark]) [data-route=dashboard] .hero.resume-hero .hero-actions {
+    margin-top: .5rem;
+  }
+
+  :root:not([data-theme=dark]) [data-route=dashboard] .hero.review-hero .hero-actions .btn {
+    text-align: center;
+  }
+
+  :root:not([data-theme=dark]) .study-flip-back {
+    padding-inline: calc(var(--touch-size) + .125rem);
+  }
+}
+
+@media (max-width: 380px) {
+  :root:not([data-theme=dark]):has(:where(#app[data-route=dashboard], #app[data-route=study] .study-flip)) .top-actions {
+    gap: 0;
+  }
+
+  :root:not([data-theme=dark]):has(:where(#app[data-route=dashboard], #app[data-route=study] .study-flip)) .topbar {
+    column-gap: .125rem;
+  }
+}
+
+
+@media (max-width: 359px) {
+  .sidebar nav .nav-item {
+    flex-basis: auto;
+  }
+}
