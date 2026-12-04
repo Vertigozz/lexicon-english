@@ -1117,7 +1117,7 @@ body:has(.dictionary-overlay) { overflow:hidden; }
 .review-hero-art {
   position: absolute;
   z-index: -1;
-  inset-inline-end: -4.25rem;
+  inset-inline-end: -5rem;
   inset-block-start: 50%;
   height: 126%;
   width: auto;
@@ -1131,7 +1131,7 @@ body:has(.dictionary-overlay) { overflow:hidden; }
 @media (max-width: 767px) {
   .review-hero { min-height: 0; }
   .review-hero-art {
-    inset-inline-end: -3.25rem;
+    inset-inline-end: -4.25rem;
     height: 122%;
     opacity: .34;
     mask-image: linear-gradient(to right, transparent 24%, #000 78%);
