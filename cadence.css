@@ -497,7 +497,9 @@
   margin-inline-end: calc(-1 * var(--hero-art-edge));
   object-fit: contain;
   mask-image: none;
-  opacity: .68;
+  opacity: 1;
+  scale: 1.1;
+  transform-origin: right center;
 }
 
 :root [data-route=dashboard] .resume-art {
@@ -563,11 +565,13 @@
   margin-inline-end: calc(-1 * (var(--stat-padding) + var(--stat-art-bleed)));
   transform: none;
   mask-image: none;
-  opacity: .72;
+  opacity: 1;
+  scale: 1.1;
+  transform-origin: right center;
 }
 
 :root[data-theme=dark] [data-route=dashboard] :is(.resume-art, .review-hero-art, .stat-art) {
-  filter: brightness(2.45) saturate(.56);
+  filter: brightness(0) saturate(100%) invert(83%) sepia(13%) saturate(492%) hue-rotate(95deg) brightness(94%);
 }
 
 :root [data-route=dashboard] :is(.task-card, .roadmap-preview) {
@@ -676,6 +680,13 @@
 :root .study-flip-back .word-translation {
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+/* Give the completed lesson a shared backing with the progress cards. */
+:root [data-route=study] .result-container {
+  padding: clamp(.625rem, 1.55vw, 1.5rem);
+  border-radius: calc(var(--radius) + .5rem);
+  background: var(--oat);
 }
 
 /* Group today’s counters on the same oat surface as upcoming reviews. */
