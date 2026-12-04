@@ -1108,3 +1108,30 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   :root:not([data-theme=dark]) .sidebar { box-shadow: 0 -4px 12px #30351f26; }
   :root:not([data-theme=dark]) .sidebar :focus-visible { outline-color: var(--accent); }
 }
+
+.review-hero { grid-template-columns: minmax(0, 1fr) minmax(7rem, 34%); }
+.review-hero .hero-copy { position: relative; z-index: 1; }
+.review-hero-art {
+  display: block;
+  width: min(100%, 14rem);
+  max-height: 10rem;
+  object-fit: contain;
+  justify-self: end;
+  opacity: .76;
+  pointer-events: none;
+}
+[data-theme=dark] .review-hero-art { filter: brightness(1.18) saturate(.82); }
+@media (max-width: 767px) {
+  .review-hero { grid-template-columns: minmax(0, 1fr); }
+  .review-hero-art {
+    position: absolute;
+    inset-inline-end: .5rem;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    width: min(52%, 10rem);
+    height: calc(100% - 1rem);
+    object-position: right center;
+    opacity: .48;
+    mask-image: linear-gradient(to right, transparent, #000 52%);
+  }
+}

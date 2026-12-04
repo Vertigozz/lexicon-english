@@ -449,12 +449,12 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
   const primary=reviewCount?['Начать повторение','reviews',`Задач на сегодня: ${formatCount(reviewCount)}.`]:
     n?['Начать тренировку','new',`${day(n)} · новых ${deckUnit()}: ${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length}.`]:null;
   return `${heading(esc(deck().deck.title))}
-  <div class="dashboard-layout"><div class="dashboard-main">${pending?resumeCard(state.session):`<section class="neo hero">
+  <div class="dashboard-layout"><div class="dashboard-main">${pending?resumeCard(state.session):`<section class="neo hero${reviewCount?' review-hero':''}">
     <div class="hero-copy"><h2>${reviewCount?'Время повторить':n?'Следующее занятие':(phrases()?'Все новые фразы изучены':'Все новые слова изучены')}</h2>
       <p>${primary?.[2]||'Даты следующих повторений есть в плане.'}</p>
       <div class="hero-actions">${primary?btn(primary[0]+' '+icon('arrow'),primary[1],'primary'):'<a class="btn primary" href="#today">Открыть план</a>'}</div>
     </div>
-    ${progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
+    ${reviewCount?'<img class="review-hero-art" src="./images/review-watch.webp" alt="">':progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
   </section>`}
   ${speakingConfig.enabled?'<section class="neo speaking-entry"><div><h2>Разговорная практика</h2><p>Короткий голосовой звонок с AI-тьютором.</p></div><a class="text-btn" href="#speaking">Открыть практику</a></section>':''}
   <div class="stat-grid">
