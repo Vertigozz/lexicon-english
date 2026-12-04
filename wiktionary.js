@@ -2,7 +2,7 @@ const API='https://ru.wiktionary.org/w/api.php';
 export const WIKI_LICENSE='https://creativecommons.org/licenses/by-sa/4.0/';
 export function searchWord(value){
   const word=value.normalize('NFKC').trim().replace(/\s+/g,' ').replace(/[’‘]/g,"'");
-  if(word.length>80||! /^[A-Za-z]+(?:[ '\-][A-Za-z]+)*$/.test(word))throw new Error('Введите английское слово или выражение, до 80 символов.');
+  if(word.length>80||! /^[A-Za-z]+(?:[ '\-][A-Za-z]+)*$/.test(word))throw new Error('Введи английское слово или выражение, до 80 символов.');
   return word;
 }
 export function sourceURL(entry){
@@ -27,7 +27,7 @@ function pronunciationsAfter(heading){
   return variants.slice(0,4);
 }
 export function parseArticle(article){
-  if(!article||typeof article.text!=='string'||!Number.isSafeInteger(article.revid)||article.revid<=0)throw new Error('Викисловарь вернул неполную статью. Повторите поиск позже.');
+  if(!article||typeof article.text!=='string'||!Number.isSafeInteger(article.revid)||article.revid<=0)throw new Error('Викисловарь вернул неполную статью. Повтори поиск позже.');
   const doc=new DOMParser().parseFromString(article.text,'text/html');
   const headings=[...doc.querySelectorAll('h1,h2,h3,h4,h5,h6')];
   const english=headings.find(h=>h.textContent.trim()==='Английский');
@@ -62,10 +62,10 @@ export async function lookupWord(value,{signal,revision}={}){
     url.search=new URLSearchParams({action:'parse',page:spelling,prop:'text|revid',format:'json',formatversion:'2',origin:'*',redirects:'1'});
     if(revision){url.searchParams.delete('page');url.searchParams.delete('redirects');url.searchParams.set('oldid',String(revision));}
     const response=await fetch(url,{signal,credentials:'omit'});
-    if(!response.ok)throw new Error('Викисловарь временно недоступен. Попробуйте позже.');
+    if(!response.ok)throw new Error('Викисловарь временно недоступен. Попробуй позже.');
     const data=await response.json();
     if(data.error?.code==='missingtitle')continue;
-    if(data.error)throw new Error('Не удалось получить статью Викисловаря. Попробуйте позже.');
+    if(data.error)throw new Error('Не удалось получить статью Викисловаря. Попробуй позже.');
     const meanings=parseArticle(data.parse);
     if(meanings.length)return meanings;
   }

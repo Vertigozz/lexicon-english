@@ -151,7 +151,7 @@
     margin-bottom: clamp(1.125rem, 2.6vw, 2rem);
   }
 
-  & :is(.page-heading h1, .hero h2, .speaking-entry h2, .panel-title h2, .section-title h2,
+  & :is(.page-heading h1, .hero h2, .panel-title h2, .section-title h2,
     .task-card h3, .queue-copy h3, .roadmap-explainer h2, .final-card h2, .stats-layout h2,
     .settings-panel h2, .settings-material-group h3, .pair-results h2, .modal h2, .material-info h3,
     .auth-card h1, .auth-intro h2, .result-container .result-summary h1, .result-container h2,
@@ -505,11 +505,6 @@
   grid-area: art;
 }
 
-:root [data-route=dashboard] .speaking-entry {
-  background: var(--accent-soft);
-  padding: clamp(1rem, 2.3vw, 1.5rem);
-}
-
 :root [data-route=dashboard] .upcoming {
   background: var(--oat);
 }
@@ -518,7 +513,7 @@
   background: var(--peach);
 }
 
-:root [data-route=dashboard] :is(.speaking-entry > .text-btn, .starter-note .text-btn, .section-title a, .text-link, .task-footer a) {
+:root [data-route=dashboard] :is(.starter-note .text-btn, .section-title a, .text-link, .task-footer a) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: .2em;
@@ -682,7 +677,7 @@
 
 /* Keep the lower overview cards together on a tinted backing in the day theme. */
 :root:not([data-theme=dark]) .dashboard-progress {
-  margin-block-start: 1rem;
+  margin-block-start: clamp(1.375rem, 2.1vw, 2rem);
   padding: clamp(.625rem, 1.55vw, 1.5rem);
   border-radius: calc(var(--radius) + .5rem);
   background: #e0eae3;
@@ -826,4 +821,43 @@
 
 @media (max-width: 767px) {
   :root[data-theme=dark] .progress-ring { background: none; }
+}
+
+
+:root {
+  --feature-rim: #fff;
+  --feature-edge: #e7e0d3;
+  --feature-shadow: #353b302e;
+}
+
+:root[data-theme=dark] {
+  --feature-rim: #3a473e;
+  --feature-edge: #48594e;
+  --feature-shadow: #101713b0;
+}
+
+:root #app :is(.dashboard-main > .hero, .pair-panel) {
+  --feature-rim-size: clamp(4px, .7vw, 9px);
+  box-shadow: 0 0 0 var(--feature-rim-size) var(--feature-rim),
+    0 0 0 calc(var(--feature-rim-size) + 1px) var(--feature-edge),
+    0 17px 32px -13px var(--feature-shadow);
+}
+
+.top-actions .header-profile > .profile-cat {
+  width: 23px;
+  height: 23px;
+}
+
+#app .mobile-speaking-link {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  #app[data-route=settings] .page-heading {
+    flex-wrap: wrap;
+  }
+
+  #app[data-route=settings] .mobile-speaking-link {
+    display: inline-flex;
+  }
 }

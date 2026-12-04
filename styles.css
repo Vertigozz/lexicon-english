@@ -530,10 +530,6 @@ body:has(.dictionary-overlay) { overflow:hidden; }
 }
 
 /* Speaking Tutor uses the shared Lexicon theme and stays out of the mobile tab bar. */
-.speaking-entry { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:20px; margin:16px 0; }
-.speaking-entry h2,.speaking-entry p { margin:0; }
-.speaking-entry h2 { font-size:1.125rem; }
-.speaking-entry p { margin-top:.35rem; color:var(--muted); font-size:.95rem; }
 .speaking-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; max-width:850px; padding:clamp(16px,3vw,28px); margin-bottom:20px; }
 .speaking-panel-active { max-width:1180px; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
 .speaking-call { display:flex; flex-direction:column; align-items:center; gap:12px; min-width:0; }
@@ -564,7 +560,7 @@ body:has(.dictionary-overlay) { overflow:hidden; }
 .speaking-call-info { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; text-align:center; }
 .speaking-call-info p { margin:0; }
 .speaking-controls { display:flex; flex-wrap:wrap; gap:10px; }
-.speaking-controls .btn,.speaking-entry .btn { min-height:44px; }
+.speaking-controls .btn { min-height:44px; }
 .speaking-call-controls,.speaking-turn-controls { justify-content:center; }
 .speaking-turn-controls:not(:has(button:not([hidden]))) { display:none; }
 .speaking-controls .speaking-icon-button { display:grid; place-items:center; width:48px; height:48px; padding:0; border-radius:50%; }
@@ -1033,7 +1029,6 @@ body:has(.dictionary-overlay) { overflow:hidden; }
 .study-flip-front .study-flip-label:hover .study-reveal-action { background: var(--accent-hover); }
 .top-actions #quick-lookup:hover,
 .top-actions #quick-lookup:focus-visible { background: var(--accent-soft); }
-#app[data-route=dashboard] .speaking-entry > .text-btn { min-height: var(--touch-size); font-size: .875rem; }
 @media (max-width: 380px) {
   .topbar { flex-wrap: wrap; }
   .top-actions { margin-inline-start: auto; gap: .125rem; }

@@ -1,4 +1,4 @@
-import {checkAnswer, isPhraseDeck, normalize, shuffle} from './core.js?v=62';
+import {checkAnswer, isPhraseDeck, normalize, shuffle} from './core.js?v=63';
 
 const roundSize = 6;
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char =>
@@ -108,7 +108,7 @@ export class PairsQuiz {
         <button class="btn primary" type="button" data-pair-start ${round ? '' : 'disabled'}>Новый раунд</button>
         ${round ? `<p class="pair-tally"><strong data-pair-count></strong> пар · очки <strong data-pair-points></strong></p>` : ''}
       </div>
-      <p class="pair-empty" ${round ? 'hidden' : ''}>Для раунда нужно шесть карточек с разными переводами. Выберите другую колоду в настройках.</p>
+      <p class="pair-empty" ${round ? 'hidden' : ''}>Для раунда нужно шесть карточек с разными переводами. Выбери другую колоду в настройках.</p>
       ${round ? `
         <div class="pair-grid">
           ${round.english.map((pair, index) =>
@@ -152,7 +152,7 @@ export class PairsQuiz {
     if (first.id !== id) {
       round.mistakes.add(first.id);
       round.wrong = {en: side === 'en' ? id : first.id, ru: side === 'ru' ? id : first.id};
-      round.message = 'Эти карточки не подходят друг другу. Попробуйте ещё раз.';
+      round.message = 'Эти карточки не подходят друг другу. Попробуй ещё раз.';
       this.updateBoard(false);
       this.wrongTimer = setTimeout(() => {
         round.wrong = null;

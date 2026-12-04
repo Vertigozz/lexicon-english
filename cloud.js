@@ -1,6 +1,6 @@
 import {cloudConfig} from './cloud-config.js';
-import {mergeStates,packState,unpackState,stateSignature} from './sync-state.js';
-import {validateBackup} from './core.js?v=62';
+import {mergeStates,packState,unpackState,stateSignature} from './sync-state.js?v=1';
+import {validateBackup} from './core.js?v=63';
 
 export const configured=Boolean(cloudConfig.url&&cloudConfig.publishableKey);
 const CLOUD_TIMEOUT=12000;
@@ -88,7 +88,7 @@ export class CloudSync {
     const version=this.changeVersion;
     const promise=(async()=>{
       if(generation!==this.generation)return;
-      if(!navigator.onLine){this.status('offline');if(strict)throw new Error('Подключитесь к интернету и повторите синхронизацию.');return;}
+      if(!navigator.onLine){this.status('offline');if(strict)throw new Error('Подключись к интернету и повтори синхронизацию.');return;}
       if(strict||this.dirty||this.lastSyncedUser!==user.id)this.status('syncing');
       try {
         for(let attempt=0;attempt<6;attempt++){

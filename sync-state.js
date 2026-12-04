@@ -1,4 +1,4 @@
-import {reconcileKnownSession} from './known.js';
+import {reconcileKnownSession} from './known.js?v=1';
 // A convergent learning log plus versioned registers for mutable fields.
 // A reset starts a new epoch, so an old offline device cannot resurrect progress.
 const clone = value => structuredClone(value);
@@ -83,7 +83,7 @@ export function unpackState(document,catalog) {
   const state=clone(document.state);
   state.decks=state.decks.map(d=>{
     if(!d.bundled)return d;
-    if(d.bundled!==catalog?.deck.id||d.revision!==catalog.deck.catalogRevision)throw new Error('Обновите приложение: версия учебного курса отличается.');
+    if(d.bundled!==catalog?.deck.id||d.revision!==catalog.deck.catalogRevision)throw new Error('Обнови приложение: версия учебного курса отличается.');
     return clone(catalog);
   });
   return state;

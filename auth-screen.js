@@ -3,26 +3,26 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 
 const views = {
-  login: ['Войти в Lexicon', 'Используйте почту и пароль своего аккаунта.', 'Войти'],
-  signup: ['Создать аккаунт', 'Сохраняйте прогресс и продолжайте занятия на других устройствах.', 'Создать аккаунт'],
-  reset: ['Восстановить пароль', 'Укажите почту аккаунта. На неё придёт ссылка для смены пароля.', 'Отправить ссылку'],
-  confirm: ['Подтвердите почту', 'Перейдите по ссылке из письма, чтобы активировать аккаунт. Если письма нет, проверьте папку «Спам».'],
-  sent: ['Проверьте почту', 'Если аккаунт существует, на указанную почту придёт ссылка для смены пароля.'],
-  recovery: ['Новый пароль', 'Придумайте новый пароль для входа в Lexicon.', 'Сохранить пароль']
+  login: ['Войти в Lexicon', 'Используй почту и пароль своего аккаунта.', 'Войти'],
+  signup: ['Создать аккаунт', 'Сохраняй прогресс и продолжай занятия на других устройствах.', 'Создать аккаунт'],
+  reset: ['Восстановить пароль', 'Укажи почту аккаунта. На неё придёт ссылка для смены пароля.', 'Отправить ссылку'],
+  confirm: ['Подтверди почту', 'Перейди по ссылке из письма, чтобы активировать аккаунт. Если письма нет, проверь папку «Спам».'],
+  sent: ['Проверь почту', 'Если аккаунт существует, на указанную почту придёт ссылка для смены пароля.'],
+  recovery: ['Новый пароль', 'Придумай новый пароль для входа в Lexicon.', 'Сохранить пароль']
 };
 
 const errors = {
-  invalid_credentials: 'Проверьте почту и пароль.',
-  email_not_confirmed: 'Подтвердите адрес по ссылке из письма.',
-  email_exists: 'Такой аккаунт уже есть. Войдите или восстановите пароль.',
-  user_already_exists: 'Такой аккаунт уже есть. Войдите или восстановите пароль.',
-  over_email_send_rate_limit: 'Слишком много запросов на отправку письма. Попробуйте позже.',
-  over_request_rate_limit: 'Слишком много запросов. Попробуйте позже.',
-  weak_password: 'Выберите более надёжный пароль.',
+  invalid_credentials: 'Проверь почту и пароль.',
+  email_not_confirmed: 'Подтверди адрес по ссылке из письма.',
+  email_exists: 'Такой аккаунт уже есть. Войди или восстанови пароль.',
+  user_already_exists: 'Такой аккаунт уже есть. Войди или восстанови пароль.',
+  over_email_send_rate_limit: 'Слишком много запросов на отправку письма. Попробуй позже.',
+  over_request_rate_limit: 'Слишком много запросов. Попробуй позже.',
+  weak_password: 'Выбери более надёжный пароль.',
   same_password: 'Новый пароль должен отличаться от прежнего.',
   signup_disabled: 'Регистрация временно недоступна.',
-  session_not_found: 'Ссылка устарела. Запросите новую.',
-  otp_expired: 'Ссылка устарела. Запросите новую.'
+  session_not_found: 'Ссылка устарела. Запроси новую.',
+  otp_expired: 'Ссылка устарела. Запроси новую.'
 };
 
 export class AuthScreen {
@@ -52,7 +52,7 @@ export class AuthScreen {
     const tabs = this.emailsEnabled && (view === 'login' || view === 'signup');
     const hasPassword = ['login', 'signup', 'recovery'].includes(view);
     const newPassword = view === 'signup' || view === 'recovery';
-    const status = unavailable ? 'Не удалось подключить вход. Проверьте интернет и повторите попытку.'
+    const status = unavailable ? 'Не удалось подключить вход. Проверь интернет и повтори попытку.'
       : this.message || (!ready ? 'Подключаем авторизацию…' : '');
     app.innerHTML = `<div class="auth-screen" data-view="${view}" data-ready="${ready}">
       <header class="auth-top">
@@ -61,8 +61,8 @@ export class AuthScreen {
       </header>
       <main class="auth-layout" id="content" tabindex="-1">
         <aside class="auth-intro">
-          <h2>Английский<br>в вашем ритме</h2>
-          <p>Учите слова, повторяйте их в контексте и продолжайте занятия с любого устройства.</p>
+          <h2>Английский<br>в твоём ритме</h2>
+          <p>Учи слова, повторяй их в контексте и продолжай занятия с любого устройства.</p>
           <div class="auth-sample" aria-hidden="true"><strong lang="en">curiosity</strong><span lang="en">/ˌkjʊəriˈɒsəti/</span><span>любопытство</span></div>
         </aside>
         <section class="auth-card" aria-labelledby="auth-title">
@@ -85,7 +85,7 @@ export class AuthScreen {
               </div>
               ${newPassword ? '<span class="auth-footnote" id="auth-password-note">Минимум 8 символов</span>' : ''}
             </div>` : ''}
-            ${view === 'login' && this.emailsEnabled ? '<button type="button" class="auth-link auth-forgot" data-auth="reset">Забыли пароль?</button>' : ''}
+            ${view === 'login' && this.emailsEnabled ? '<button type="button" class="auth-link auth-forgot" data-auth="reset">Не помнишь пароль?</button>' : ''}
             <button type="submit" class="auth-primary" ${ready ? '' : 'disabled'}>${action}</button>
           </form>` : ''}
           ${view === 'confirm' ? `<button type="button" class="auth-primary" data-auth="resend" ${ready ? '' : 'disabled'}>Отправить письмо повторно</button>` : ''}
@@ -144,13 +144,13 @@ export class AuthScreen {
   async request(view) {
     if (this.busy) return;
     const client = this.client();
-    if (!client) return this.notify('Не удалось подключиться к авторизации. Проверьте соединение и обновите страницу.');
+    if (!client) return this.notify('Не удалось подключиться к авторизации. Проверь соединение и обнови страницу.');
     this.email = this.root.querySelector('#auth-email')?.value.trim() ?? this.email;
     const password = this.root.querySelector('#auth-password');
     const controls = [...this.root.querySelectorAll('button, input')].filter(control => !control.disabled);
     controls.forEach(control => { control.disabled = true; });
     this.busy = true;
-    this.notify(view === 'resend' || view === 'signup' || view === 'reset' ? 'Запрашиваем письмо…' : 'Подождите…');
+    this.notify(view === 'resend' || view === 'signup' || view === 'reset' ? 'Запрашиваем письмо…' : 'Подожди…');
     let next;
     let message = '';
     try {
@@ -177,8 +177,8 @@ export class AuthScreen {
         'Invalid login credentials': errors.invalid_credentials,
         'Email not confirmed': errors.email_not_confirmed
       })[error?.message] || (['login', 'recovery', 'leave-recovery'].includes(view)
-        ? 'Не удалось выполнить запрос. Проверьте соединение и повторите попытку.'
-        : 'Не удалось отправить письмо. Проверьте адрес и повторите попытку.');
+        ? 'Не удалось выполнить запрос. Проверь соединение и повтори попытку.'
+        : 'Не удалось отправить письмо. Проверь адрес и повтори попытку.');
     } finally {
       if (password) password.value = '';
       this.busy = false;

@@ -1,4 +1,4 @@
-import {derive,makeEvent,appendEvent} from './core.js';
+import {derive,makeEvent,appendEvent} from './core.js?v=63';
 import {nextUnansweredTask,selectPracticeTask} from './study-navigation.js?v=40';
 
 export function setWordKnown(state,wordId,known=true){

@@ -1,4 +1,4 @@
-import {validatePackage,mergePackage} from './core.js?v=62';
+import {validatePackage,mergePackage} from './core.js?v=63';
 export function installSharedDecks(state,rows){
  for(const row of rows){const errors=validatePackage(row.package).errors;if(errors.length)throw new Error('Колода в каталоге повреждена: '+errors[0]);}
  for(const row of rows){
@@ -27,7 +27,7 @@ export class SharedDecks {
   const old=this.rows.find(r=>r.id===pkg.deck.id);
   const merged=mergePackage(old?.package,pkg);
   const {data,error}=await this.client.rpc('lexicon_publish_deck',{new_package:merged,expected_revision:old?.revision||0});
-  if(error)throw error;if(!data?.length)throw new Error('Колоду изменили в другом окне. Обновите каталог и повторите.');
+  if(error)throw error;if(!data?.length)throw new Error('Колоду изменили в другом окне. Обнови каталог и повтори.');
   this.rows=this.rows.filter(r=>r.id!==pkg.deck.id).concat(data);return data[0];
  }
 }

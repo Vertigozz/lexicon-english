@@ -1,4 +1,4 @@
-import {isPhraseDeck,validatePackage,makeEvent,appendEvent,mergePackage} from './core.js?v=62';
+import {isPhraseDeck,validatePackage,makeEvent,appendEvent,mergePackage} from './core.js?v=63';
 
 export const CATALOG_ID='english-b1b2-1000';
 export const CATALOG_URL='./data/english-b1b2-1000.json';

@@ -103,7 +103,7 @@ export function selectContext(word,used) { return word.clozeItems.find(c=>!used.
 export function resolveOutcome(progress,stage,scores,date,count=10) {
   const required=Math.ceil(count*.8),success=count>0&&scores.recall>=required&&scores.gaps>=required;
   if(progress?.lastSuccessDate===date && stage>0)throw new Error('Этот модуль уже успешно повторён сегодня.');
-  if(stage!==(progress?.stage??-1)+1)throw new Error('Этап уже изменился. Обновите очередь.');
+  if(stage!==(progress?.stage??-1)+1)throw new Error('Этап уже изменился. Обнови очередь.');
   return {success,nextDate:success?(stage<5?addDays(date,INTERVALS[stage]):null):(stage>0?addDays(date,1):null)};
 }
 export function validatePackage(pkg) {

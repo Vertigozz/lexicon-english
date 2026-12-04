@@ -1,4 +1,4 @@
-import {mergeStates,stateSignature} from './sync-state.js';
+import {mergeStates,stateSignature} from './sync-state.js?v=1';
 const KEY='lexicon-state-v1';let db,queue=Promise.resolve();
 const stateKey=scope=>scope==='guest'?'state':`state:${scope}`;
 const fallbackKey=scope=>scope==='guest'?KEY:`${KEY}:${scope}`;
