@@ -238,7 +238,6 @@
 
   & .dictionary-navigation a[aria-current=page] {
     background: var(--accent-soft);
-    text-decoration: underline;
   }
 
   & :is(.dictionary-entry h2[lang=en], .word-detail .word-head h3[lang=en]) {
@@ -675,6 +674,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Group today’s counters on the same oat surface as upcoming reviews. */
+:root [data-route=today] .today-summary {
+  padding: clamp(.625rem, 1.55vw, 1.5rem);
+  margin-block-end: clamp(1.375rem, 2.1vw, 2rem);
+  border-radius: calc(var(--radius) + .5rem);
+  background: var(--oat);
+}
+
 /* Keep the lower overview cards together on a tinted backing in the day theme. */
 :root:not([data-theme=dark]) .dashboard-progress {
   margin-block-start: clamp(1.375rem, 2.1vw, 2rem);
@@ -882,11 +889,11 @@
   --feature-shadow: #101713b0;
 }
 
-:root #app :is(.dashboard-main > .hero, .pair-panel) {
+:root #app :is(.dashboard-main > .hero, .queue-panel, .pair-panel) {
   --feature-rim-size: clamp(4px, .7vw, 9px);
 }
 
-:root #app .dashboard-main > .hero {
+:root #app :is(.dashboard-main > .hero, .queue-panel) {
   border: var(--feature-rim-size) solid var(--feature-rim);
   outline: 1px solid var(--feature-edge);
   outline-offset: -1px;

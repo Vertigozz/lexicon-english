@@ -1068,10 +1068,17 @@ function pairsPage(){
   return `${heading('Найти пары',`Соедини английские ${phrases()?'фразы':'слова'} с их переводами. За пару с первой попытки — 2 очка, за пару после ошибки — 1.`)}
     <section class="neo pair-panel" aria-label="Квиз «Найти пары»" id="pairs-quiz"></section>`;
 }
+function applyTheme(theme){
+  const root=document.documentElement;
+  root.removeAttribute('data-theme-lookup');
+  root.dataset.theme=theme;
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#1b221e':'#f7f5ef';
+  try{if(localStorage.getItem('lexicon-theme')!==theme)localStorage.setItem('lexicon-theme',theme);}catch{}
+}
 function render(options={}){
   if(!authReady)return;
   if(route!=='study'||state.session?.phase!=='study')revealedStudyCard=null;
-  document.documentElement.dataset.theme=state.settings.theme;
+  applyTheme(state.settings.theme);
   const app=$('#app');
   const recovering=Boolean(accountUser && recoveryUser===accountUser.id);
   if(recovering || (!accountUser && (!guestMode || route==='auth' || route==='profile'))){
@@ -1203,7 +1210,7 @@ async function actions(action,el){
     return toast(known?'Слово уже знакомо. Оно исключено из урока и SRS.':'Слово возвращено в первичное изучение.');
   }
   if(action.startsWith('cloud-'))return cloudAction(action,el);
-  if(action==='theme'){state.settings.theme=state.settings.theme==='dark'?'light':'dark';await save();return render();}
+  if(action==='theme'){state.settings.theme=state.settings.theme==='dark'?'light':'dark';applyTheme(state.settings.theme);await save();return render();}
   if(action==='notifications'){closeModal();return navigate('today');}
   if(action==='train')return train();
   if(action==='reviews')return train(true);
