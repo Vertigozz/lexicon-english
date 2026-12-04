@@ -55,7 +55,8 @@
 /* Share the day theme across the learning pages and their dialogs. */
 :root:not([data-theme=dark]):has(:where(
   #app:is([data-route=dashboard], [data-route=today], [data-route=vocabulary], [data-route=dictionary],
-    [data-route=favorites], [data-route=roadmap], [data-route=statistics], [data-route=settings]),
+    [data-route=favorites], [data-route=roadmap], [data-route=statistics], [data-route=settings],
+    [data-route=pairs], [data-route=speaking], [data-route=profile]),
   #app[data-route=study] .study-flip
 )) {
   --day-canvas: #f7f5ef;
@@ -68,6 +69,8 @@
   --accent: #214f40;
   --accent-hover: #173c30;
   --accent-soft: #dfece6;
+  --oat: #f2e9d3;
+  --peach: #f1e2db;
   --on-accent: #fcfbf7;
   --line: #d8d6ca;
   --control-border: #787f74;
@@ -126,7 +129,7 @@
 
   & :is(.page-heading h1, .hero h2, .speaking-entry h2, .panel-title h2, .section-title h2,
     .task-card h3, .queue-copy h3, .roadmap-explainer h2, .final-card h2, .stats-layout h2,
-    .settings-panel h2, .settings-material-group h3, .modal h2, .material-info h3) {
+    .settings-panel h2, .settings-material-group h3, .pair-results h2, .modal h2, .material-info h3) {
     font-family: var(--heading-font);
     font-weight: 600;
     letter-spacing: -.025em;
@@ -194,7 +197,7 @@
   }
 
   & .workspace .notice.error {
-    background-color: #f1e2db;
+    background-color: var(--peach);
   }
 
   & .badge:not(.muted, .success, .warning, .danger) {
@@ -237,6 +240,129 @@
 
   & .stage-row .track {
     background: var(--track);
+  }
+
+  & .pair-panel {
+    --pair-raised: none;
+    --pair-inset: none;
+  }
+
+  & :is(.pair-tally, .pair-empty, .pair-results) {
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
+
+  & .pair-card {
+    border-color: var(--control-border);
+    background-color: var(--surface);
+  }
+
+  & .pair-grid .pair-choice:focus-visible {
+    outline-offset: -4px;
+  }
+
+  & .pair-choice[lang=en] {
+    font-family: var(--word-font);
+    font-size: clamp(1rem, 1.7vw, 1.25rem);
+    font-weight: 600;
+  }
+
+  & .pair-ipa {
+    font-family: var(--font);
+  }
+
+  & .pair-card[data-state=selected] {
+    background-color: var(--oat);
+    border-color: var(--yellow);
+  }
+
+  & .pair-card[data-state=matched] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  & .pair-card[data-state=wrong] {
+    background-color: var(--peach);
+    border-color: var(--red);
+  }
+
+  @media (hover: hover) {
+    & .pair-card[data-state=idle]:hover {
+      background-color: var(--bg);
+      border-color: var(--accent);
+    }
+  }
+
+  & .pair-speech > .icon-btn:hover {
+    background: var(--surface);
+  }
+
+  & :is([data-route=speaking] .page-heading + p, .speaking-mode, .speaking-stage) {
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+  }
+
+  & [data-route=speaking] .page-heading + p {
+    max-width: 53.125rem;
+    padding: clamp(1rem, 2.7vw, 2rem);
+    border-radius: var(--radius);
+  }
+
+  & :is(.speaking-chat, .speaking-tutor-settings) {
+    background: var(--bg);
+  }
+
+  & :is(.speaking-mode, .speaking-tutor-settings) {
+    padding: .65rem .875rem .875rem;
+  }
+
+  & :is(.speaking-mode, .speaking-tutor-settings) legend {
+    font-family: var(--heading-font);
+    font-weight: 600;
+  }
+
+  & .speaking-copy select::picker(select) {
+    background-color: var(--surface);
+  }
+
+  & .speaking-copy select {
+    background-color: var(--surface);
+    box-shadow: none;
+  }
+
+  & .speaking-message-tutor {
+    background: var(--surface);
+  }
+
+  & .speaking-message-learner {
+    background: var(--accent-soft);
+  }
+
+  & .speaking-chat-scroll:focus-visible {
+    outline-offset: -4px;
+  }
+
+  & .cloud-panel .account-email {
+    color: var(--text);
+    font-size: clamp(1.05rem, 2vw, 1.25rem);
+  }
+
+  & .cloud-panel [data-cloud-detail] {
+    width: fit-content;
+    padding: .5rem .85rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  & .cloud-panel :is([data-cloud-time], [data-cloud-checked]):empty {
+    display: none;
+  }
+
+  & .cloud-panel .auth-message:empty {
+    margin: 0;
+    min-height: 0;
   }
 
   & .modal-backdrop {
@@ -352,16 +478,16 @@
 }
 
 :root:not([data-theme=dark]) [data-route=dashboard] .speaking-entry {
-  background: #dfece6;
+  background: var(--accent-soft);
   padding: clamp(1rem, 2.3vw, 1.5rem);
 }
 
 :root:not([data-theme=dark]) [data-route=dashboard] .upcoming {
-  background: #f2e9d3;
+  background: var(--oat);
 }
 
 :root:not([data-theme=dark]) [data-route=dashboard] .difficult-panel {
-  background: #f1e2db;
+  background: var(--peach);
 }
 
 :root:not([data-theme=dark]) [data-route=dashboard] :is(.speaking-entry > .text-btn, .starter-note .text-btn, .section-title a, .text-link, .task-footer a) {
