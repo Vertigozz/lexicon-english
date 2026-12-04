@@ -52,13 +52,8 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Share the day theme across the learning pages and their dialogs. */
-:root:not([data-theme=dark]):has(:where(
-  #app:is([data-route=dashboard], [data-route=today], [data-route=vocabulary], [data-route=dictionary],
-    [data-route=favorites], [data-route=roadmap], [data-route=statistics], [data-route=settings],
-    [data-route=pairs], [data-route=speaking], [data-route=profile]),
-  #app[data-route=study] .study-flip
-)) {
+/* Both themes share the same type, component shapes, and spacing. */
+:root:not([data-theme=dark]) {
   --day-canvas: #f7f5ef;
   --day-canvas-ink: #242b25;
   --day-canvas-line: #d8d6ca;
@@ -76,12 +71,41 @@
   --control-border: #787f74;
   --track: #dedfd4;
   --shadow: #242b2526;
+}
+
+:root[data-theme=dark] {
+  --day-canvas: #1b221e;
+  --bg: #262e28;
+  --surface: #2b352e;
+  --light: #303d34;
+  --text: #f2efe6;
+  --muted: #becac1;
+  --accent: #b7decb;
+  --accent-hover: #d0efdf;
+  --accent-soft: #324c40;
+  --oat: #443d2e;
+  --peach: #4a3632;
+  --on-accent: #182b21;
+  --line: #48594e;
+  --control-border: #8b9b90;
+  --track: #4b5c51;
+  --shadow: #10171366;
+  --green: #b0d7ae;
+  --yellow: #efcf97;
+  --red: #f4afa9;
+}
+
+:root {
   --day-card-shadow: none;
   --raised: none;
   --inset: none;
   --radius: 22px;
   --heading-font: 'Lora', Georgia, serif;
   --word-font: 'Fraunces', Georgia, serif;
+
+  & body {
+    background: var(--day-canvas);
+  }
 
   & :is(.workspace, .sidebar) :focus-visible,
   & #modal-root :focus-visible {
@@ -129,7 +153,9 @@
 
   & :is(.page-heading h1, .hero h2, .speaking-entry h2, .panel-title h2, .section-title h2,
     .task-card h3, .queue-copy h3, .roadmap-explainer h2, .final-card h2, .stats-layout h2,
-    .settings-panel h2, .settings-material-group h3, .pair-results h2, .modal h2, .material-info h3) {
+    .settings-panel h2, .settings-material-group h3, .pair-results h2, .modal h2, .material-info h3,
+    .auth-card h1, .auth-intro h2, .result-container .result-summary h1, .result-container h2,
+    .exercise-question[lang=ru]) {
     font-family: var(--heading-font);
     font-weight: 600;
     letter-spacing: -.025em;
@@ -366,7 +392,7 @@
   }
 
   & .modal-backdrop {
-    background: #242b2566;
+    background: color-mix(in srgb, #101713 56%, transparent);
     backdrop-filter: none;
   }
 
@@ -417,50 +443,50 @@
   }
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .dashboard-layout {
+:root [data-route=dashboard] .dashboard-layout {
   column-gap: clamp(1.25rem, 2.25vw, 2.25rem);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero {
+:root [data-route=dashboard] .hero {
   min-height: 0;
   background: var(--surface);
   padding: clamp(1rem, 2.65vw, 2.125rem);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero h2 {
+:root [data-route=dashboard] .hero h2 {
   font-size: clamp(1.375rem, 2.45vw, 2.125rem);
   line-height: 1.2;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero-actions {
+:root [data-route=dashboard] .hero-actions {
   margin: 1rem 0 0;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero-actions > .btn {
+:root [data-route=dashboard] .hero-actions > .btn {
   min-height: 48px;
   padding-inline: 1rem;
   justify-content: center;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .progress-ring,
-:root:not([data-theme=dark]) [data-route=dashboard] .progress-ring::before {
+:root [data-route=dashboard] .progress-ring,
+:root [data-route=dashboard] .progress-ring::before {
   box-shadow: none;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .progress-ring::before {
+:root [data-route=dashboard] .progress-ring::before {
   background: var(--surface);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero:is(.resume-hero, .review-hero) {
+:root [data-route=dashboard] .hero:is(.resume-hero, .review-hero) {
   grid-template-columns: minmax(0, 1fr) min(30%, 12rem);
   column-gap: clamp(.5rem, 2vw, 1.5rem);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero.resume-hero {
+:root [data-route=dashboard] .hero.resume-hero {
   grid-template-areas: 'title art' 'position art' 'progress art' 'action art';
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .hero :is(.resume-art, .review-hero-art) {
+:root [data-route=dashboard] .hero :is(.resume-art, .review-hero-art) {
   position: static;
   z-index: auto;
   inset: auto;
@@ -473,30 +499,30 @@
   opacity: .7;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .resume-art {
+:root [data-route=dashboard] .resume-art {
   grid-area: art;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .speaking-entry {
+:root [data-route=dashboard] .speaking-entry {
   background: var(--accent-soft);
   padding: clamp(1rem, 2.3vw, 1.5rem);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .upcoming {
+:root [data-route=dashboard] .upcoming {
   background: var(--oat);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .difficult-panel {
+:root [data-route=dashboard] .difficult-panel {
   background: var(--peach);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] :is(.speaking-entry > .text-btn, .starter-note .text-btn, .section-title a, .text-link, .task-footer a) {
+:root [data-route=dashboard] :is(.speaking-entry > .text-btn, .starter-note .text-btn, .section-title a, .text-link, .task-footer a) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: .2em;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .stat {
+:root [data-route=dashboard] .stat {
   display: grid;
   align-items: start;
   grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 31%);
@@ -506,25 +532,25 @@
   background: var(--surface);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .stat .stat-icon {
+:root [data-route=dashboard] .stat .stat-icon {
   grid-area: icon;
   align-self: center;
   background: var(--bg);
   color: var(--accent);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .stat > div {
+:root [data-route=dashboard] .stat > div {
   grid-area: label;
   text-shadow: none;
   overflow-wrap: anywhere;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .stat > div > span,
-:root:not([data-theme=dark]) [data-route=dashboard] .stat strong small {
+:root [data-route=dashboard] .stat > div > span,
+:root [data-route=dashboard] .stat strong small {
   font-size: .875rem;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .stat-art {
+:root [data-route=dashboard] .stat-art {
   grid-area: art;
   position: static;
   z-index: auto;
@@ -536,57 +562,57 @@
   opacity: .72;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] :is(.task-card, .roadmap-preview) {
+:root [data-route=dashboard] :is(.task-card, .roadmap-preview) {
   background: var(--surface);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .module-mini {
+:root [data-route=dashboard] .module-mini {
   border-color: var(--line);
   box-shadow: none;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .module-mini.next {
+:root [data-route=dashboard] .module-mini.next {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] :is(.module-mini > span, .roadmap-caption, .starter-note, .panel-foot, .upcoming-row small) {
+:root [data-route=dashboard] :is(.module-mini > span, .roadmap-caption, .starter-note, .panel-foot, .upcoming-row small) {
   font-size: .8125rem;
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .upcoming-row {
+:root [data-route=dashboard] .upcoming-row {
   min-height: var(--touch-size);
 }
 
-:root:not([data-theme=dark]) [data-route=dashboard] .roadmap-caption {
+:root [data-route=dashboard] .roadmap-caption {
   flex-wrap: wrap;
   gap: .375rem .75rem;
   line-height: 1.4;
 }
 
-:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) .study-intro-toolbar {
+:root [data-route=study]:has(.study-flip) .study-intro-toolbar {
   margin-bottom: clamp(.75rem, 2vw, 1.25rem);
 }
 
-:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) .study-intro-toolbar .exercise-progress .track {
+:root [data-route=study]:has(.study-flip) .study-intro-toolbar .exercise-progress .track {
   background: var(--track);
 }
 
-:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) .study-intro-toolbar .exercise-progress .track i {
+:root [data-route=study]:has(.study-flip) .study-intro-toolbar .exercise-progress .track i {
   background: var(--accent);
 }
 
-:root:not([data-theme=dark]) [data-route=study]:has(.study-flip) :is(.study-top > .text-btn, .study-intro-toolbar > .text-btn) {
+:root [data-route=study]:has(.study-flip) :is(.study-top > .text-btn, .study-intro-toolbar > .text-btn) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: .2em;
 }
 
-:root:not([data-theme=dark]) .study-flip .word-study {
+:root .study-flip .word-study {
   background: var(--surface);
 }
 
-:root:not([data-theme=dark]) .study-flip h1 {
+:root .study-flip h1 {
   font-family: var(--word-font);
   font-size: clamp(2.125rem, 6vw, 4.5rem);
   font-weight: 600;
@@ -594,105 +620,105 @@
   letter-spacing: -.04em;
 }
 
-:root:not([data-theme=dark]) .study-flip-front {
+:root .study-flip-front {
   min-height: clamp(16rem, 34vw, 23rem);
 }
 
-:root:not([data-theme=dark]) .study-flip-front .study-flip-label {
+:root .study-flip-front .study-flip-label {
   gap: 1.5rem;
   padding: clamp(1rem, 3vw, 2.25rem);
 }
 
-:root:not([data-theme=dark]) .study-flip-front .study-flip-label > [lang=en] {
+:root .study-flip-front .study-flip-label > [lang=en] {
   max-width: 100%;
   text-wrap: balance;
 }
 
-:root:not([data-theme=dark]) .study-flip-front .study-reveal-action {
+:root .study-flip-front .study-reveal-action {
   min-height: 48px;
   padding-inline: 1.2rem;
   font-family: var(--font);
   line-height: 1.25;
 }
 
-:root:not([data-theme=dark]) #app .study-flip-label:focus-visible {
+:root #app .study-flip-label:focus-visible {
   outline-offset: -3px;
 }
 
-:root:not([data-theme=dark]) .study-flip-back .word-head {
+:root .study-flip-back .word-head {
   margin-inline: 0;
   flex-wrap: wrap;
 }
 
-:root:not([data-theme=dark]) .study-flip-back .word-head h1 {
+:root .study-flip-back .word-head h1 {
   flex: 1 1 10rem;
   overflow-wrap: anywhere;
 }
 
-:root:not([data-theme=dark]) .study-flip-back .entry-action > .icon-btn {
+:root .study-flip-back .entry-action > .icon-btn {
   border: 1px solid var(--line);
   background: var(--bg);
   box-shadow: none;
 }
 
-:root:not([data-theme=dark]) .study-flip-back .study-flip-label {
+:root .study-flip-back .study-flip-label {
   max-width: 100%;
 }
 
-:root:not([data-theme=dark]) .study-flip-back .word-translation {
+:root .study-flip-back .word-translation {
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 @media (min-width: 1120px) {
-  :root:not([data-theme=dark]) [data-route=dashboard] .stat {
+  :root [data-route=dashboard] .stat {
     grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 26%);
     grid-template-areas: 'icon art' 'label label';
   }
 }
 
 @media (max-width: 767px) {
-  :root:not([data-theme=dark]):has(:where(#app[data-route=dashboard], #app[data-route=study] .study-flip)) .workspace {
+  :root .workspace {
     padding-inline: clamp(.75rem, 4vw, 1.125rem);
   }
 
-  :root:not([data-theme=dark]) [data-route=dashboard] .stat-grid {
+  :root [data-route=dashboard] .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .625rem;
   }
 
-  :root:not([data-theme=dark]) [data-route=dashboard] .stat:last-child {
+  :root [data-route=dashboard] .stat:last-child {
     grid-column: 1 / -1;
     grid-template-areas: 'icon art' 'label art';
   }
 
-  :root:not([data-theme=dark]) [data-route=dashboard] .stat:last-child .stat-art {
+  :root [data-route=dashboard] .stat:last-child .stat-art {
     align-self: center;
   }
 
-  :root:not([data-theme=dark]) [data-route=dashboard] .hero.resume-hero {
+  :root [data-route=dashboard] .hero.resume-hero {
     grid-template-areas: 'title title' 'position art' 'progress art' 'action action';
   }
 
-  :root:not([data-theme=dark]) [data-route=dashboard] .hero.resume-hero .hero-actions {
+  :root [data-route=dashboard] .hero.resume-hero .hero-actions {
     margin-top: .5rem;
   }
 
-  :root:not([data-theme=dark]) [data-route=dashboard] .hero.review-hero .hero-actions .btn {
+  :root [data-route=dashboard] .hero.review-hero .hero-actions .btn {
     text-align: center;
   }
 
-  :root:not([data-theme=dark]) .study-flip-back {
+  :root .study-flip-back {
     padding-inline: calc(var(--touch-size) + .125rem);
   }
 }
 
 @media (max-width: 380px) {
-  :root:not([data-theme=dark]):has(:where(#app[data-route=dashboard], #app[data-route=study] .study-flip)) .top-actions {
+  :root .top-actions {
     gap: 0;
   }
 
-  :root:not([data-theme=dark]):has(:where(#app[data-route=dashboard], #app[data-route=study] .study-flip)) .topbar {
+  :root .topbar {
     column-gap: .125rem;
   }
 }
@@ -702,4 +728,72 @@
   .sidebar nav .nav-item {
     flex-basis: auto;
   }
+}
+
+:root:not([data-theme=dark]) :is(.neo:not(button, a, .modal), .auth-card, .auth-sample) {
+  border: 0;
+  box-shadow: none;
+}
+
+.brand, .auth-brand, .boot {
+  font-family: var(--word-font);
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+:root :is(.brand, .brand-dot, .auth-brand, .auth-dot) {
+  color: var(--text);
+}
+
+.brand {
+  gap: 0;
+  white-space: nowrap;
+}
+
+.brand .brand-mark {
+  flex: none;
+  margin-inline-end: .625rem;
+  background: url('./icon.svg?v=2') center / contain no-repeat;
+  box-shadow: none;
+  transform: none;
+}
+
+.brand-mark .icon { visibility: hidden; }
+
+:root .auth-screen { background: var(--day-canvas); }
+:root .auth-intro > p { color: var(--muted); }
+.auth-intro h2 { letter-spacing: -.035em; }
+.auth-sample strong, .exercise-question[lang=en] { font-family: var(--word-font); }
+
+.auth-card input, .auth-theme, .auth-secondary {
+  border-color: var(--control-border);
+}
+
+.auth-card input::placeholder { color: var(--muted); opacity: 1; }
+.auth-primary, .auth-secondary, .auth-theme { border-radius: 999px; }
+.auth-link { text-decoration: underline; }
+
+.auth-switch button[aria-pressed=true] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+:root .auth-theme:focus-visible { outline-color: var(--accent); }
+
+:root [data-route=study] :is(.exercise-progress .track, .result-scores .track) {
+  background: var(--track);
+  box-shadow: none;
+}
+
+:root [data-route=study] .exercise-progress .track i { background: var(--accent); }
+:root [data-route=study] .study-top .text-btn { color: var(--accent); text-decoration: underline; }
+
+:root[data-theme=dark] :is(.topbar, .sidebar) { border-color: var(--line); }
+:root[data-theme=dark] .sidebar .nav-item.active { background: var(--accent-soft); }
+:root[data-theme=dark] .badge.muted { color: var(--muted); }
+:root[data-theme=dark] .progress-ring { background: conic-gradient(var(--accent) var(--progress), var(--track) 0); }
+:root[data-theme=dark] .auth-card { box-shadow: none; }
+
+@media (max-width: 767px) {
+  :root[data-theme=dark] .progress-ring { background: none; }
 }

@@ -56,7 +56,7 @@ export class AuthScreen {
       : this.message || (!ready ? 'Подключаем авторизацию…' : '');
     app.innerHTML = `<div class="auth-screen" data-view="${view}" data-ready="${ready}">
       <header class="auth-top">
-        <div class="auth-brand"><img src="./icon.svg" alt="" width="38" height="38"><span>lexicon<span class="auth-dot">.</span></span></div>
+        <div class="auth-brand"><img src="./icon.svg?v=2" alt="" width="38" height="38"><span>lexicon<span class="auth-dot">.</span></span></div>
         <button type="button" class="auth-theme" data-auth="theme"></button>
       </header>
       <main class="auth-layout" id="content" tabindex="-1">

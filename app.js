@@ -10,7 +10,7 @@ import {setWordKnown,reconcileKnownSession,sessionScores} from './known.js';
 import {practiceAnswers,rememberPracticeDraft,selectPracticeTask,nextUnansweredTask} from './study-navigation.js?v=40';
 import {CloudSync,configured} from './cloud.js?v=62';
 import {accountPanel,statusText,cloudTimeText} from './account-panel.js?v=52';
-import {AuthScreen} from './auth-screen.js?v=34';
+import {AuthScreen} from './auth-screen.js?v=35';
 import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=62';
 import {copy,contextSources,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=63';
 import {cloudConfig} from './cloud-config.js';
