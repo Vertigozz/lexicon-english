@@ -478,7 +478,8 @@
 }
 
 :root [data-route=dashboard] .hero:is(.resume-hero, .review-hero) {
-  grid-template-columns: minmax(0, 1fr) min(30%, 12rem);
+  --hero-art-edge: clamp(2.5rem, 6.8vw, 5.75rem);
+  grid-template-columns: minmax(0, 1fr) min(30%, 15rem);
   column-gap: clamp(.5rem, 2vw, 1.5rem);
 }
 
@@ -491,12 +492,13 @@
   z-index: auto;
   inset: auto;
   transform: none;
-  width: 100%;
+  width: calc(100% + var(--hero-art-edge));
   height: auto;
-  max-height: 11rem;
+  max-height: none;
+  margin-inline-end: calc(-1 * var(--hero-art-edge));
   object-fit: contain;
   mask-image: none;
-  opacity: .7;
+  opacity: .68;
 }
 
 :root [data-route=dashboard] .resume-art {
@@ -525,10 +527,12 @@
 :root [data-route=dashboard] .stat {
   display: grid;
   align-items: start;
-  grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 31%);
-  grid-template-areas: 'icon art' 'label label';
+  --stat-padding: .875rem;
+  --stat-art-bleed: clamp(.75rem, 1.6vw, 1.5rem);
+  grid-template-columns: minmax(0, 1fr) 40%;
+  grid-template-areas: 'icon art' 'label art';
   gap: .55rem;
-  padding: .875rem;
+  padding: var(--stat-padding);
   background: var(--surface);
 }
 
@@ -555,8 +559,14 @@
   position: static;
   z-index: auto;
   inset: auto;
-  width: 100%;
-  height: 3.125rem;
+  width: calc(100% + var(--stat-padding) + var(--stat-art-bleed));
+  height: auto;
+  max-width: 10rem;
+  aspect-ratio: 1;
+  align-self: center;
+  justify-self: end;
+  margin-block: calc(-1 * var(--stat-padding));
+  margin-inline-end: calc(-1 * (var(--stat-padding) + var(--stat-art-bleed)));
   transform: none;
   mask-image: none;
   opacity: .72;
@@ -670,11 +680,16 @@
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 1120px) {
-  :root [data-route=dashboard] .stat {
-    grid-template-columns: minmax(0, 1fr) minmax(2.5rem, 26%);
-    grid-template-areas: 'icon art' 'label label';
-  }
+/* Keep the lower overview cards together on a tinted backing in the day theme. */
+:root:not([data-theme=dark]) .dashboard-progress {
+  margin-block-start: 1rem;
+  padding: clamp(.625rem, 1.55vw, 1.5rem);
+  border-radius: calc(var(--radius) + .5rem);
+  background: #e0eae3;
+}
+
+:root:not([data-theme=dark]) .dashboard-progress .stat-grid {
+  margin-block-start: 0;
 }
 
 @media (max-width: 767px) {
@@ -682,18 +697,29 @@
     padding-inline: clamp(.75rem, 4vw, 1.125rem);
   }
 
+  :root:not([data-theme=dark]) .dashboard-progress .next-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+  }
+
   :root [data-route=dashboard] .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .625rem;
   }
 
-  :root [data-route=dashboard] .stat:last-child {
-    grid-column: 1 / -1;
-    grid-template-areas: 'icon art' 'label art';
+  :root [data-route=dashboard] .stat {
+    grid-template-columns: minmax(0, 1fr) 48%;
+    grid-template-areas: 'icon art' 'label label';
   }
 
-  :root [data-route=dashboard] .stat:last-child .stat-art {
-    align-self: center;
+  :root [data-route=dashboard] .stat:not(:last-child) .stat-art {
+    margin-block-end: 0;
+  }
+
+  :root [data-route=dashboard] .stat:last-child {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 30%;
+    grid-template-areas: 'icon art' 'label art';
   }
 
   :root [data-route=dashboard] .hero.resume-hero {
@@ -748,6 +774,10 @@
 .brand {
   gap: 0;
   white-space: nowrap;
+}
+
+.brand-dot, .auth-dot {
+  margin-inline-start: .065em;
 }
 
 .brand .brand-mark {
