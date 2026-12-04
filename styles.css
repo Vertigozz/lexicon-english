@@ -1,18 +1,18 @@
 /* Warm paper and olive inks, with separate foregrounds for filled controls. */
 :root {
   color-scheme: light;
-  --bg: #eee6d4;
-  --surface: #faf3e4;
+  --bg: #efece3;
+  --surface: #efece3;
   --text: #302b22;
   --muted: #605745;
   --accent: #485431;
   --accent-hover: #374425;
   --on-accent: #fffaf0;
   --accent-soft: #dce1c4;
-  --shadow: #cfc2a8;
-  --light: #fff9eb;
-  --line: #cabb9d;
-  --control-border: #8a7b61;
+  --shadow: #d5d0c3;
+  --light: #faf8f1;
+  --line: #c9c4b7;
+  --control-border: #837a67;
   --green: #39613c;
   --red: #a13742;
   --yellow: #79511e;
@@ -1039,4 +1039,72 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   .top-actions { margin-inline-start: auto; gap: .125rem; }
   .study-intro-toolbar { gap: .375rem; }
   .study-intro-toolbar .btn { padding-inline: .5rem; gap: .375rem; }
+}
+
+/* The day theme uses an olive canvas around neutral paper surfaces. */
+:root:not([data-theme=dark]) {
+  --day-canvas: #6a7048;
+  --day-canvas-ink: #fffaf0;
+  --day-canvas-line: #a9ad8b;
+  --day-card-shadow: 0 6px 16px #30351f33, 0 2px 4px #30351f16;
+}
+:root:not([data-theme=dark]) body { background: var(--day-canvas); }
+:root:not([data-theme=dark]) .workspace { color: var(--day-canvas-ink); }
+:root:not([data-theme=dark]) :is(.workspace .neo, .sidebar .quiet-note) { color: var(--text); }
+:root:not([data-theme=dark]) .neo { box-shadow: var(--day-card-shadow); }
+:root:not([data-theme=dark]) .resume-bar { background: var(--bg); box-shadow: var(--day-card-shadow); }
+:root:not([data-theme=dark]) .dictionary-navigation a { background: var(--bg); }
+:root:not([data-theme=dark]) .dictionary-navigation a[aria-current=page] { background: var(--accent-soft); }
+@media (min-width: 768px) {
+  :root:not([data-theme=dark]) .progress-ring {
+    background: conic-gradient(var(--accent) var(--progress), var(--accent-soft) 0);
+  }
+}
+:root:not([data-theme=dark]) .topbar { border-color: var(--day-canvas-line); }
+:root:not([data-theme=dark]) .top-actions .icon-btn {
+  color: var(--day-canvas-ink);
+  background: transparent;
+  box-shadow: none;
+}
+:root:not([data-theme=dark]) .top-actions .header-profile { border-color: var(--day-canvas-line); }
+:root:not([data-theme=dark]) .top-actions .icon-btn:is(:hover, :focus-visible, [aria-current=page], .is-signed-in) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+:root:not([data-theme=dark]) .top-actions .notification-dot { background: var(--day-canvas-ink); }
+:root:not([data-theme=dark]) .workspace :is(.breadcrumb, .breadcrumb span, .page-heading .eyebrow,
+  .page-heading p, .section-title a, .section-title > span, .study-deck, .study-top,
+  .study-top .text-btn, .exercise-progress, .exercise-foot, .exercise-foot span,
+  .study-intro-toolbar .text-btn, .study-controls > span, .result-note, .starter-note,
+  .starter-note .text-btn, footer, footer .icon) {
+  color: var(--day-canvas-ink);
+}
+:root:not([data-theme=dark]) .workspace :is(.study-top .badge, .btn.subtle:not(.primary)) { color: var(--text); }
+:root:not([data-theme=dark]) .workspace .study-top .badge { background: var(--bg); }
+:root:not([data-theme=dark]) .workspace .exercise-progress .track { box-shadow: none; background: var(--day-canvas-line); }
+:root:not([data-theme=dark]) .workspace .exercise-progress .track i { background: var(--day-canvas-ink); }
+:root:not([data-theme=dark]) :is(.workspace, .sidebar) :focus-visible { outline-color: var(--day-canvas-ink); }
+:root:not([data-theme=dark]) :is(.workspace .neo, .sidebar .quiet-note) :focus-visible {
+  outline-color: var(--accent);
+}
+:root:not([data-theme=dark]) .sidebar .nav-item.active { background: var(--accent-soft); box-shadow: none; }
+@media (min-width: 768px) {
+  :root:not([data-theme=dark]) .sidebar {
+    background: var(--day-canvas);
+    border-color: var(--day-canvas-line);
+  }
+  :root:not([data-theme=dark]) .sidebar :is(.brand, .brand-dot, .sidebar-label, .nav-item, .local-status) {
+    color: var(--day-canvas-ink);
+  }
+  :root:not([data-theme=dark]) .sidebar .local-status { border-color: var(--day-canvas-line); }
+  :root:not([data-theme=dark]) .sidebar .nav-item.active:before { background: var(--day-canvas-ink); }
+  :root:not([data-theme=dark]) .sidebar .quiet-note { background: var(--bg); box-shadow: var(--day-card-shadow); }
+  :root:not([data-theme=dark]) .sidebar .nav-item:is(.active, :hover) {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+@media (max-width: 767px) {
+  :root:not([data-theme=dark]) .sidebar { box-shadow: 0 -4px 12px #30351f26; }
+  :root:not([data-theme=dark]) .sidebar :focus-visible { outline-color: var(--accent); }
 }

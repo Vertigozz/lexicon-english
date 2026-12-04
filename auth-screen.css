@@ -40,3 +40,10 @@
 
 .auth-screen h2{font-weight:750}
 .auth-card button:disabled{cursor:wait}
+
+:root:not([data-theme=dark]) .auth-screen { background: var(--day-canvas); }
+:root:not([data-theme=dark]) .auth-screen :is(.auth-brand, .auth-dot, .auth-intro h2, .auth-intro > p) {
+  color: var(--day-canvas-ink);
+}
+:root:not([data-theme=dark]) .auth-screen :is(.auth-card, .auth-sample) { box-shadow: var(--day-card-shadow); }
+:root:not([data-theme=dark]) .auth-screen .auth-theme:focus-visible { outline-color: var(--day-canvas-ink); }
