@@ -153,7 +153,7 @@
 
   & :is(.page-heading h1, .hero h2, .panel-title h2, .section-title h2,
     .task-card h3, .queue-copy h3, .roadmap-explainer h2, .final-card h2, .stats-layout h2,
-    .settings-panel h2, .settings-material-group h3, .pair-results h2, .modal h2, .material-info h3,
+    .settings-panel h2, .settings-material-group h3, .pair-results h2, .modal h2, .material-info h3, .help-steps h3,
     .auth-card h1, .auth-intro h2, .result-container .result-summary h1, .result-container h2,
     .exercise-question[lang=ru]) {
     font-family: var(--heading-font);
@@ -564,6 +564,10 @@
   transform: none;
   mask-image: none;
   opacity: .72;
+}
+
+:root[data-theme=dark] [data-route=dashboard] :is(.resume-art, .review-hero-art, .stat-art) {
+  filter: brightness(2.45) saturate(.56);
 }
 
 :root [data-route=dashboard] :is(.task-card, .roadmap-preview) {

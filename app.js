@@ -439,7 +439,7 @@ function resumeCard(session){
       <p class="resume-stage">${session.exhausted?'Задания выполнены':stage}</p>
       ${hasPosition?`<p class="resume-number">${label} ${index+1} из ${total}</p>`:''}
     </div>
-    <img class="resume-art" src="./images/resume-london.webp" alt="">
+    <img class="resume-art" src="./images/resume-london.webp?v=2" alt="">
     ${hasPosition?`<progress class="resume-progress" aria-label="Позиция в текущем этапе" max="${total}" value="${index+1}"></progress>`:''}
     <div class="hero-actions">${btn('Продолжить тренировку '+icon('arrow'),'resume','primary')}</div>
   </section>`;
@@ -454,24 +454,24 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
       <p>${primary?.[2]||'Даты следующих повторений есть в плане.'}</p>
       <div class="hero-actions">${primary?btn(primary[0]+' '+icon('arrow'),primary[1],'primary'):'<a class="btn primary" href="#today">Открыть план</a>'}</div>
     </div>
-    ${reviewCount?'<img class="review-hero-art" src="./images/review-watch.webp" alt="">':progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
+    ${reviewCount?'<img class="review-hero-art" src="./images/review-watch.webp?v=2" alt="">':progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
   </section>`}
   <div class="dashboard-progress">
   <div class="stat-grid">
     <div class="neo stat">
       <span class="stat-icon blue">${icon('book')}</span>
       <div><span>${learnedLabel()}</span><strong>${s.learnedWords}<small>из ${deck().words.length} · уже знаю: ${s.knownWords}</small></strong></div>
-      <img class="stat-art" src="./images/stat-studied.webp" alt="">
+      <img class="stat-art" src="./images/stat-studied.webp?v=2" alt="">
     </div>
     <div class="neo stat">
       <span class="stat-icon violet">${icon('repeat')}</span>
       <div><span>Повторить сегодня</span><strong>${s.due}<small>${s.overdue?'ещё '+s.overdue+' просрочено':'по твоему плану'}</small></strong></div>
-      <img class="stat-art" src="./images/stat-review.webp" alt="">
+      <img class="stat-art" src="./images/stat-review.webp?v=2" alt="">
     </div>
     <div class="neo stat">
       <span class="stat-icon green">${icon('check')}</span>
       <div><span>Модулей пройдено</span><strong>${s.learned}<small>из ${new Set(deck().words.map(w=>w.module)).size} загруженных</small></strong></div>
-      <img class="stat-art" src="./images/stat-modules.webp" alt="">
+      <img class="stat-art" src="./images/stat-modules.webp?v=2" alt="">
     </div>
   </div>
   <div class="section-title"><h2>Твой следующий шаг</h2><a href="#today">Весь план ${icon('arrow')}</a></div><div class="next-grid"><section class="neo task-card"><div class="task-top"><span class="tile-icon lavender">${icon('repeat')}</span>${badge(ready?(s.overdue?'Есть просроченные':'Время вспомнить'):'Всё по плану',ready?'warning':'success')}</div><h3>Повторить и закрепить</h3><p>${ready?`${day(next.module)} · R${next.stage+1}<br>${next.count} ${deckUnit()}, новые контексты.`:'Пока нет обязательных повторений.<br>После изучения они появятся здесь.'}</p><div class="task-footer"><span>${icon('clock')} ${ready?'~ 10 минут':'Интервалы 1 → 2 → 4 → 7 → 16'}</span>${ready||hardDue?'<a href="#today">К очереди</a>':''}</div></section><section class="neo task-card"><div class="task-top"><span class="tile-icon peach">${icon('spark')}</span>${badge(n?day(n):(phrases()?'Все фразы изучены':'Все слова изучены'),'muted')}</div><h3>${n?(phrases()?'Фразы для изучения':'Слова для изучения'):'Продолжай повторять'}</h3><p>${n?`${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).slice(0,3).map(w=>esc(w.word)).join(' · ')}…<br>${ready?'Сначала закрепим предыдущие слова.':'Небольшой шаг к большому словарю.'}`:'Первичное изучение завершено.<br>Теперь слова проходят цикл SRS.'}</p><div class="task-footer"><span>${icon('book')} ${n?'Новый модуль':'Долговременная память'}</span>${n&&!ready&&!hardDue&&!pending?'<a href="#today">Открыть план</a>':''}</div></section></div>
@@ -572,6 +572,7 @@ function statisticsPage(){
   </section></div><div class="stats-layout"><section class="neo"><div class="panel-title"><h2>История занятий</h2>${badge(s.p.sessions.length)}</div>${s.p.sessions.length?`<div class="session-list">${[...s.p.sessions].reverse().slice(0,15).map(e=>`<div class="session-row"><span>${icon(e.success?'check':'repeat')}</span><div><strong>${e.kind==='difficult'?'Сложные слова':e.kind==='final'?'Итоговая проверка':day(e.module)+' · '+(e.stage?'R'+e.stage:'Изучение')}</strong><small>${fmt(e.date,true)} · ${e.scores.recall}/${e.count||10} и ${e.scores.gaps}/${e.count||10}</small></div>${badge(e.success?'Пройдено':'Повторная попытка',e.success?'success':'warning')}</div>`).join('')}</div>`:'<div class="empty-state compact"><p>Твоя история начнётся с первого занятия.</p></div>'}</section><section class="neo"><h2>Слова, которым нужно внимание</h2>${Object.entries(errors).filter(([id])=>!s.p.known.has(id)).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,n])=>`<button class="hard-row" data-action="word" data-id="${esc(id)}"><strong>${esc(deck().words.find(w=>w.id===id)?.word||id)}</strong><span>${n} ошибок</span></button>`).join('')||'<div class="gentle-empty">'+icon('leaf')+'<p>Ошибок пока нет.<br>Здесь будет твоя личная зона роста.</p></div>'}</section></div><div class="notice">${icon('info')} Успешных плановых повторений: ${s.p.sessions.filter(e=>e.kind==='review'&&e.success).length}. Просроченных: ${s.overdue}. Первичный тест показывает результат занятия. Долговременное запоминание закрепляется полным циклом повторений.${last?' Последнее занятие: '+fmt(last.date,true)+'.':''}</div>`;
 }
 function studySettingsPanels(){
+  const isAdmin=Boolean(accountUser&&sharedDecks?.admin);
   const sessionInProgress=state.session&&state.session.phase!=='result';
   return `<section class="neo settings-panel">
     <h2>${icon('book')} Учебные материалы</h2>
@@ -579,10 +580,10 @@ function studySettingsPanels(){
     <select id="deck-select" class="neo-select full" ${sessionInProgress?'disabled':''}>${deckOptions()}</select>
     ${sessionInProgress?'<p class="tiny">Чтобы сменить колоду, заверши текущую тренировку.</p>':''}
     <p>Прогресс каждой колоды сохраняется отдельно.</p>
-    ${sharedDecks?.admin?`<div class="button-row">${btn(icon('upload')+' Загрузить JSON-колоду','import','primary')}</div>`:''}
+    ${isAdmin?`<div class="button-row">${btn(icon('upload')+' Загрузить JSON-колоду','import','primary')}</div>`:''}
     ${deckCatalogControls()}
   </section>
-  <section class="neo settings-panel settings-materials">
+  ${isAdmin?`<section class="neo settings-panel settings-materials">
     <h2>${icon('help')} Справка и файлы</h2>
     <section class="settings-material-group" aria-labelledby="materials-import">
       <h3 id="materials-import">Импорт</h3>
@@ -606,7 +607,7 @@ function studySettingsPanels(){
         ${btn('Отбор фраз и источники','phrase-sources','subtle')}
       </div>
     </section>
-  </section>`;
+  </section>`:''}`;
 }
 function settingsPage(){return `${heading('Всё по-твоему','Твой темп, твои данные, твоё пространство.',speakingConfig.enabled?'<a class="btn subtle mobile-speaking-link" href="#speaking">'+icon('sound')+' Разговорная практика</a>':'')}<div class="settings-grid">${studySettingsPanels()}
   <section class="neo settings-panel"><h2>${icon('sun')} Комфорт</h2><div class="setting-row"><div><strong>Тёмная тема</strong><small>Мягкие поверхности в вечерних оттенках</small></div><button class="switch ${state.settings.theme==='dark'?'on':''}" role="switch" aria-checked="${state.settings.theme==='dark'}" aria-label="Тёмная тема" data-action="theme"><span></span></button></div><div class="setting-row"><div><strong>Произношение</strong><small>Английский голос твоего устройства</small></div><button class="switch ${state.settings.sound?'on':''}" role="switch" aria-checked="${state.settings.sound}" aria-label="Произношение" data-action="sound"><span></span></button></div><div class="setting-row"><div><strong>Автоозвучка фразы</strong><small>После проверки ответа в Fill the Gaps, если включено произношение</small></div><button class="switch ${state.settings.autoSpeakPhrase===true?'on':''}" type="button" role="switch" aria-checked="${state.settings.autoSpeakPhrase===true}" aria-label="Автоозвучка фразы" data-action="auto-speak-phrase"><span></span></button></div><p>${'speechSynthesis' in window?'Для озвучки используется синтез речи браузера. Доступность офлайн зависит от установленных голосов.':'В этом браузере озвучка недоступна.'}</p></section><section class="neo settings-panel"><h2>${icon('download')} Резервная копия</h2><p>Сохрани колоды, журнал ответов, очередь SRS и настройки в одном файле. Файл также позволяет перенести прежние результаты с другого адреса сайта.</p><div class="button-row">${btn(icon('download')+' Скачать копию','backup','primary')}${btn(icon('upload')+' Восстановить','restore','subtle')}</div><p class="tiny">Восстановление и импорт словаря — разные операции. Перед заменой данных будет предварительный отчёт.</p>${btn('Отчёт в Markdown','markdown','text-btn')}</section><section class="neo settings-panel danger-zone"><h2>Управление прогрессом</h2><p>Начать заново можно в любой момент. Сброс затрагивает только активную колоду; слова остаются.</p><div class="button-row">${btn('Обнулить прогресс','reset','subtle danger-text')}</div></section></div>`;}
@@ -1269,7 +1270,13 @@ async function actions(action,el){
   if(action==='reset'||action==='delete-deck'){if(action==='delete-deck'&&state.decks.length===1)return toast('Сначала добавь другую колоду. Единственную колоду можно только обнулить.');showModal(action==='reset'?'Начать с чистого листа?':'Удалить эту колоду?',`<p>${action==='reset'?'Все результаты, ответы и расписание повторений активной колоды будут удалены. Слова останутся.':'Колода и вся её история будут удалены с этого устройства.'}</p><p>Сначала сохрани резервную копию. Затем станет доступно подтверждение.</p>${btn('Скачать резервную копию','backup-before-reset','subtle full')}${btn(action==='reset'?'Обнулить прогресс':'Удалить колоду','confirm-reset','danger full',`data-mode="${action}" disabled id="reset-confirm"`)}`);return;}
   if(action==='backup-before-reset'){backup();$('#reset-confirm').disabled=false;return;}
   if(action==='confirm-reset'){state.events=state.events.filter(e=>e.deckId!==state.activeDeckId);if(state.session?.deckId===state.activeDeckId)state.session=null;if(el.dataset.mode==='delete-deck'){state.decks=state.decks.filter(d=>d.deck.id!==state.activeDeckId);state.activeDeckId=state.decks[0].deck.id;}try{localStorage.removeItem('lexicon-draft');}catch{}await save();closeModal();navigate('dashboard');return toast('Готово. Можно начать заново.');}
-  if(action==='help')return showModal('Десять слов. Пять повторений.',`<div class="help-steps"><div><span>01</span><section><h3>Познакомься</h3><p>10 слов, транскрипции, переводы и живые примеры.</p></section></div><div><span>02</span><section><h3>Вспомни самостоятельно</h3><p>Переведи с русского на английский и заполни пропуски. Нужны 80% отдельно в каждом упражнении. «Уже знаю» исключает слово из урока и SRS; новые слова взамен не добавляются.</p></section></div><div><span>03</span><section><h3>Возвращайся к знакомому</h3><p>Повторяй через 1, 2, 4, 7 и 16 дней после предыдущего успешного этапа. Пропуски сдвигают план, а не обнуляют его.</p></section></div></div><div class="notice">Без аккаунта прогресс хранится в этом браузере. Войди через иконку профиля, чтобы продолжать занятия на других устройствах. Резервную копию можно скачать в любое время.</div>`);
+  if(action==='help')return showModal('Десять слов. Пять повторений.',`
+    <div class="help-steps">
+      <section><h3>Познакомься</h3><p>10 слов, транскрипции, переводы и живые примеры.</p></section>
+      <section><h3>Вспомни самостоятельно</h3><p>Переведи с русского на английский и заполни пропуски. Нужны 80% отдельно в каждом упражнении. «Уже знаю» исключает слово из урока и SRS; новые слова взамен не добавляются.</p></section>
+      <section><h3>Возвращайся к знакомому</h3><p>Повторяй через 1, 2, 4, 7 и 16 дней после предыдущего успешного этапа. Пропуски сдвигают план, а не обнуляют его.</p></section>
+    </div>
+    <div class="notice">Без аккаунта прогресс хранится в этом браузере. Войди через иконку профиля, чтобы продолжать занятия на других устройствах. Резервную копию можно скачать в любое время.</div>`);
 }
 const studyInteractive='button,a,input,select,textarea,label,summary,[contenteditable]';
 let swipedStudyCard;
