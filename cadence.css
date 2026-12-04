@@ -687,6 +687,52 @@
   margin-block-start: 0;
 }
 
+/* Share the desktop row sizes across the overview columns. */
+@media (min-width: 1051px) {
+  .dashboard-layout {
+    grid-template-rows: auto auto auto;
+  }
+
+  .dashboard-layout > :is(.dashboard-main, .dashboard-aside) {
+    display: grid;
+    grid-template-rows: subgrid;
+    row-gap: inherit;
+    align-items: stretch;
+  }
+
+  .dashboard-layout > .dashboard-main {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  .dashboard-layout > .dashboard-aside {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  :root .dashboard-layout .dashboard-progress,
+  .dashboard-layout .starter-note {
+    margin-block-start: 0;
+  }
+
+  .dashboard-layout :is(.dashboard-progress, .difficult-panel) {
+    align-self: start;
+  }
+
+  .dashboard-layout .upcoming:not(.dashboard-panel-empty) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dashboard-layout .upcoming:not(.dashboard-panel-empty) .panel-foot {
+    margin-block-start: auto;
+  }
+
+  .dashboard-layout .upcoming.dashboard-panel-empty {
+    align-content: start;
+  }
+}
+
 @media (max-width: 767px) {
   :root .workspace {
     padding-inline: clamp(.75rem, 4vw, 1.125rem);
@@ -838,6 +884,16 @@
 
 :root #app :is(.dashboard-main > .hero, .pair-panel) {
   --feature-rim-size: clamp(4px, .7vw, 9px);
+}
+
+:root #app .dashboard-main > .hero {
+  border: var(--feature-rim-size) solid var(--feature-rim);
+  outline: 1px solid var(--feature-edge);
+  outline-offset: -1px;
+  box-shadow: 0 17px 32px -13px var(--feature-shadow);
+}
+
+:root #app .pair-panel {
   box-shadow: 0 0 0 var(--feature-rim-size) var(--feature-rim),
     0 0 0 calc(var(--feature-rim-size) + 1px) var(--feature-edge),
     0 17px 32px -13px var(--feature-shadow);
@@ -860,4 +916,34 @@
   #app[data-route=settings] .mobile-speaking-link {
     display: inline-flex;
   }
+}
+
+
+.boot-loading {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  gap: .875rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.boot-loading .boot-wordmark {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(2.125rem, 6vw, 3rem);
+}
+
+.boot-wordmark img {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .25em;
+}
+
+.boot-loading > p {
+  margin: 0;
+  font: 1rem/1.5 var(--font);
+  letter-spacing: normal;
+  color: var(--muted);
 }
