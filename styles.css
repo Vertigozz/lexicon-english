@@ -1109,32 +1109,31 @@ body:has(.dictionary-overlay) { overflow:hidden; }
   :root:not([data-theme=dark]) .sidebar :focus-visible { outline-color: var(--accent); }
 }
 
-.review-hero { grid-template-columns: minmax(0, 1fr) minmax(7rem, 34%); }
-.review-hero .hero-copy { position: relative; z-index: 1; }
+.review-hero {
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 15rem;
+}
 .review-hero-art {
-  display: block;
-  width: min(100%, 16rem);
-  max-height: 11rem;
-  margin-inline-end: calc(.5rem - clamp(1rem, 2.5vw, 2rem));
-  object-fit: contain;
-  justify-self: end;
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -4.25rem;
+  inset-block-start: 50%;
+  height: 126%;
+  width: auto;
+  max-width: none;
+  transform: translateY(-50%);
   opacity: .60;
+  mask-image: linear-gradient(to right, transparent 7%, #000 55%);
   pointer-events: none;
 }
 [data-theme=dark] .review-hero-art { filter: brightness(1.18) saturate(.82); }
 @media (max-width: 767px) {
-  .review-hero { grid-template-columns: minmax(0, 1fr); }
+  .review-hero { min-height: 0; }
   .review-hero-art {
-    position: absolute;
-    inset-inline-end: -.45rem;
-    margin-inline-end: 0;
-    inset-block-start: 50%;
-    transform: translateY(-50%);
-    width: min(59%, 11.5rem);
-    height: 105%;
-    max-height: none;
-    object-position: right center;
+    inset-inline-end: -3.25rem;
+    height: 122%;
     opacity: .34;
-    mask-image: linear-gradient(to right, transparent 10%, #000 66%);
+    mask-image: linear-gradient(to right, transparent 24%, #000 78%);
   }
 }
