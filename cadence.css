@@ -915,6 +915,40 @@
   box-shadow: 0 17px 32px -13px var(--feature-shadow);
 }
 
+@media (max-width: 767px) {
+  .queue-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+    gap: .75rem .625rem;
+    padding-block: 1rem;
+  }
+
+  .queue-row > .tile-icon {
+    align-self: start;
+  }
+
+  .queue-copy {
+    grid-column: 2 / -1;
+  }
+
+  .queue-row .queue-copy :is(h3 span, p) {
+    font-size: .875rem;
+    line-height: 1.4;
+  }
+
+  .queue-row .queue-date {
+    grid-column: 1 / 3;
+    align-items: flex-start;
+    margin-left: 0;
+  }
+
+  .queue-row > .btn {
+    grid-column: 3;
+    min-height: 44px;
+    margin-left: 0;
+  }
+}
+
 :root #app .pair-panel {
   box-shadow: 0 0 0 var(--feature-rim-size) var(--feature-rim),
     0 0 0 calc(var(--feature-rim-size) + 1px) var(--feature-edge),
