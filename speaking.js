@@ -23,7 +23,7 @@ const decoder = new TextDecoder();
 const pauseKey = 'lexicon-speaking-pause-ms';
 const tutorSettingsKey = 'lexicon-speaking-tutor-settings';
 const tutorFields = {
-  voiceModel: { label: 'Модель', defaultValue: 'mini', choices: [['mini', 'GPT Realtime 2.1 Mini'], ['live', 'GPT‑Live‑1']] },
+  voiceModel: { label: 'Модель', defaultValue: 'mini', choices: [['mini', 'GPT Realtime 2.1 Mini'], ['live', 'GPT‑Live‑1.1']] },
   mediaMode: { label: 'Формат звонка', defaultValue: 'avatar', choices: [['avatar', 'С аватаром'], ['voice', 'Только голос']] },
   opening: { label: 'Кто начинает разговор', defaultValue: 'tutor', choices: [['tutor', 'Тьютор'], ['learner', 'Я']] },
   replyLength: { label: 'Длина ответов', defaultValue: 'brief', choices: [['brief', 'Около 15 слов'], ['standard', 'Около 30 слов']] },
@@ -98,7 +98,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
               </select>
             </div>`).join('')}
         </fieldset>
-        <p class="speaking-live-note" hidden>GPT‑Live‑1 сам определяет смену реплик и темп речи. Голосовая сессия OpenAI стоит $0,05 за минуту.</p>
+        <p class="speaking-live-note" hidden>GPT‑Live‑1.1 сам определяет смену реплик и темп речи. Голосовая сессия OpenAI стоит $0,05 за минуту.</p>
         <div class="speaking-controls">
           <button type="button" class="btn primary speaking-start">Начать звонок</button>
         </div>
