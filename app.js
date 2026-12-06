@@ -11,14 +11,14 @@ import {practiceAnswers,rememberPracticeDraft,selectPracticeTask,nextUnansweredT
 import {CloudSync,configured} from './cloud.js?v=63';
 import {accountPanel,statusText,cloudTimeText} from './account-panel.js?v=53';
 import {AuthScreen} from './auth-screen.js?v=36';
-import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=63';
+import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
 import {copy,contextSources,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=64';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
 import {PairsQuiz} from './pairs.js?v=63';
 const pairsQuiz = new PairsQuiz(word => speechButton(word.word,{id:word.id,className:'pair-speech',hint:false}));
 let speakingView, unmountSpeaking, speakingAccount;
-let bundledCatalog,bundledPhrases,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;
+let bundledCatalog,bundledPhrases,bundledSpoken,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;
 const cloudStatus={mode:'guest',at:null,error:'',saving:false,localError:false};
 let deviceId;try{deviceId=localStorage.getItem('lexicon-device-id')||crypto.randomUUID();localStorage.setItem('lexicon-device-id',deviceId);}catch{deviceId=crypto.randomUUID();}
 
@@ -1351,7 +1351,11 @@ async function refreshLocal(){if(!state)return;const activeScope=scope;const sav
 window.addEventListener('storage',e=>{if(e.key==='lexicon-storage-changed'){try{if(JSON.parse(e.newValue)?.scope===scope)refreshLocal().catch(console.warn);}catch{}}});
 document.addEventListener('visibilitychange',()=>{if(!state)return;if(document.hidden){if(saveTimer)save();}else refreshLocal().catch(console.warn);});
 function addBundledPhrases(){
-  try{return installPhraseCatalog(state,bundledPhrases);}
+  try{
+    const phrasesAdded=installPhraseCatalog(state,bundledPhrases);
+    const spokenAdded=installSpokenCatalog(state,bundledSpoken);
+    return phrasesAdded||spokenAdded;
+  }
   catch(error){console.warn(error.message);return false;}
 }
 async function init(){const idb=await openStorage();try{state=await readState();}catch{storageError='Не удалось открыть сохранённые данные. Перезагрузи страницу; данные не перезаписаны.';$('#app').innerHTML=`<div class="boot">Не удалось открыть базу данных<span>Перезагрузи страницу. Существующие данные не перезаписаны.</span></div>`;return;}
@@ -1361,7 +1365,7 @@ async function init(){const idb=await openStorage();try{state=await readState();
     if(!response.ok)throw new Error('HTTP '+response.status);
     return response.json();
   };
-  const [wordsCourse,phraseCourse]=await Promise.allSettled([fetchCourse(CATALOG_URL),fetchCourse(PHRASE_CATALOG_URL)]);
+  const [wordsCourse,phraseCourse,spokenCourse]=await Promise.allSettled([fetchCourse(CATALOG_URL),fetchCourse(PHRASE_CATALOG_URL),fetchCourse(SPOKEN_CATALOG_URL)]);
   clearTimeout(timeout);
   let installed=false;
   try{
@@ -1374,6 +1378,7 @@ async function init(){const idb=await openStorage();try{state=await readState();
     installed=true;
   }
   if(phraseCourse.status==='fulfilled')bundledPhrases=phraseCourse.value;
+  if(spokenCourse.status==='fulfilled')bundledSpoken=spokenCourse.value;
   if(addBundledPhrases()||installed)await save();
   if(!idb)storageError='IndexedDB недоступна. Используется резервное хранилище браузера; регулярно скачивай копию.';
   reconcileKnownSession(state);

@@ -5,6 +5,18 @@ export const CATALOG_URL='./data/english-b1b2-1000.json';
 export const PHRASE_CATALOG_ID='english-b1b2-phrases-200';
 export const PHRASE_CATALOG_URL='./data/english-b1b2-phrases-200.json';
 
+export const SPOKEN_CATALOG_ID='english-b1b2-spoken-phrases-500';
+export const SPOKEN_CATALOG_URL='./data/english-b1b2-spoken-phrases-500.json';
+
+export function installSpokenCatalog(state,pkg){
+  if(!pkg||state.decks.some(deck=>deck.deck.id===SPOKEN_CATALOG_ID))return false;
+  const {errors,warnings}=validatePackage(pkg);
+  if(errors.length||warnings.length||pkg.deck.id!==SPOKEN_CATALOG_ID||!isPhraseDeck(pkg)||pkg.words.length!==500)
+    throw new Error('Встроенная колода разговорных фраз не прошла проверку.');
+  state.decks.push(structuredClone(pkg));
+  return true;
+}
+
 export function installPhraseCatalog(state,pkg){
   if(!pkg||state.decks.some(deck=>deck.deck.id===PHRASE_CATALOG_ID))return false;
   const {errors,warnings}=validatePackage(pkg);
