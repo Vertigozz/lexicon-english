@@ -23,6 +23,8 @@ const decoder = new TextDecoder();
 const pauseKey = 'lexicon-speaking-pause-ms';
 const tutorSettingsKey = 'lexicon-speaking-tutor-settings';
 const tutorFields = {
+  practice: { label: 'Практика', defaultValue: 'free', choices: [['free', 'Свободный разговор'], ['lesson', 'Урок A1–A2']] },
+  lessonPlan: { label: 'Уровень и сценарий', defaultValue: 'a1_cafe', choices: [['a1_cafe', 'A1 · Заказ в кафе'], ['a2_trip', 'A2 · Рассказ о поездке']] },
   voiceModel: { label: 'Модель', defaultValue: 'mini', choices: [['mini', 'GPT Realtime 2.1 Mini'], ['live', 'GPT‑Live‑1.1']] },
   mediaMode: { label: 'Формат звонка', defaultValue: 'avatar', choices: [['avatar', 'С аватаром'], ['voice', 'Только голос']] },
   opening: { label: 'Кто начинает разговор', defaultValue: 'tutor', choices: [['tutor', 'Тьютор'], ['learner', 'Я']] },
@@ -130,11 +132,18 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   const pauseSelect = find('#speaking-pause');
   const tutorSettings = find('.speaking-tutor-settings');
   const tutorSelects = [...tutorSettings.querySelectorAll('select')];
+  const practiceSelect = find('#speaking-practice');
+  const lessonSelect = find('#speaking-lessonPlan');
   const modelSelect = find('#speaking-voiceModel');
   const speedSelect = find('#speaking-voiceSpeed');
   const liveNote = find('.speaking-live-note');
   const isLive = () => modelSelect.value === 'live';
-  const getPreferences = () => ({ ...Object.fromEntries(tutorSelects.map(select => [select.name, select.value])),
+  const isLesson = () => practiceSelect.value === 'lesson';
+  const lessonOverrides = { opening: 'tutor', replyLength: 'brief', feedback: 'correct_errors' };
+  const getPreferences = () => ({ ...Object.fromEntries(tutorSelects
+    .filter(select => select !== practiceSelect && select !== lessonSelect)
+    .map(select => [select.name, select.value])),
+    ...(isLesson() ? lessonOverrides : {}),
     ...(isLive() ? { voiceSpeed: '1' } : {}) });
   try {
     const savedPause = localStorage.getItem(pauseKey);
@@ -198,6 +207,10 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     modePicker.hidden = isLive();
     modePicker.disabled = Boolean(closing);
     tutorSettings.disabled = Boolean(closing);
+    lessonSelect.closest('.speaking-option').hidden = !isLesson();
+    for (const setting of Object.keys(lessonOverrides)) {
+      find(`#speaking-${setting}`).closest('.speaking-option').hidden = isLesson();
+    }
     speedSelect.closest('.speaking-option').hidden = isLive();
     liveNote.hidden = !isLive();
     done.hidden = current?.mode !== 'manual' || current?.phase !== 'listening';
@@ -393,7 +406,8 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     const mode = isLive() ? 'auto' : selectedMode();
     const pauseMs = !isLive() && mode === 'auto' && pauseSelect.value ? Number(pauseSelect.value) : null;
     const preferences = getPreferences();
-    const call = { room, mode, pauseMs, preferences, phase: 'starting', seq: -1, turn: 0, paused: false, sending: false,
+    const lessonPlan = isLesson() ? lessonSelect.value : 'free';
+    const call = { room, mode, pauseMs, preferences, lessonPlan, phase: 'starting', seq: -1, turn: 0, paused: false, sending: false,
       startedAt: performance.now(), firstMedia: {}, lastMediaStats: new Map() };
     current = call;
     render();
@@ -595,8 +609,12 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       await call.room.startAudio();
       if (current !== call) return;
       if (!call.unlocked) {
-        const state = await rpc(call, 'lexicon.ready');
+        const state = await rpc(call, 'lexicon.ready', call.lessonPlan === 'free' ? '' : call.lessonPlan);
         if (current !== call) return;
+        if ((state.lessonPlan ?? 'free') !== call.lessonPlan) {
+          await stop('Тьютор не загрузил выбранный урок. Попробуй начать звонок снова.');
+          return;
+        }
         if (!call.endsAt) call.startupTimer = setTimeout(() => void stop('Тьютор не успел ответить. Попробуй начать звонок снова.'), 32_000);
         setPhase(call, state);
       }
@@ -664,6 +682,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   });
   const onLeave = () => void stop();
   window.addEventListener('pagehide', onLeave);
+  render();
   return () => {
     disposed = true;
     window.removeEventListener('pagehide', onLeave);
