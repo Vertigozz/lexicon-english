@@ -409,7 +409,7 @@ function navigate(next){route=next;location.hash=next;render();window.scrollTo({
 function stats(){const p=progress(),ms=Object.values(p.modules),q=reviewQueue(state),learned=ms.filter(m=>m.covered).length;return {p,ms,q,learned,...learningTotals(state,p),mastered:ms.filter(m=>m.stage===5).length,hard:Object.values(p.difficult),due:q.filter(m=>m.nextDate===today()).length,overdue:q.filter(m=>m.nextDate<today()).length};}
 function sidebar(){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);const q=reviewQueue(state).length;
   if (speakingConfig.enabled) nav.push(['speaking','sound','Разговорная практика']);
-  return `<aside class="sidebar"><a href="#dashboard" class="brand" aria-label="Lexicon, главная"><span class="brand-mark">${icon('book')}</span>lexicon<span class="brand-dot">.</span></a><div class="sidebar-label">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div><nav aria-label="Главная навигация">${nav.map(([r,i,t])=>`<a href="#${r}" ${r==='pairs'?'aria-label="Найти пары"':''} class="nav-item ${r==='speaking'?'speaking-nav':''} ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'active':''}" ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'aria-current="page"':''}>${icon(i)}<span>${r==='pairs'?'<span class="pair-nav-full">Найти пары</span><span class="pair-nav-short" aria-hidden="true">Пары</span>':t}</span>${r==='today'&&q?`<span class="nav-count">${q}</span>`:''}</a>`).join('')}</nav><div class="sidebar-bottom"><a href="#settings" class="nav-item ${route==='settings'?'active':''}">${icon('settings')}<span>Настройки</span></a><button class="nav-item help-btn" data-action="help">${icon('help')}<span>Как это работает</span></button><div class="local-status"><span></span> ${accountUser?'Прогресс привязан к аккаунту':'Без аккаунта · только этот браузер'}</div></div></aside>`;
+  return `<aside class="sidebar"><a href="#dashboard" class="brand" aria-label="Lexicon, главная"><span class="brand-mark">${icon('book')}</span>lexicon<span class="brand-dot">.</span></a><div class="sidebar-label">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div><nav aria-label="Главная навигация">${nav.map(([r,i,t])=>`<a href="#${r}" ${r==='pairs'?'aria-label="Найти пары"':''} class="nav-item ${r==='speaking'?'speaking-nav':''} ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'active':''}" ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'aria-current="page"':''}>${icon(i)}<span>${r==='pairs'?'<span class="pair-nav-full">Найти пары</span><span class="pair-nav-short" aria-hidden="true">Пары</span>':t}</span>${r==='today'&&q?`<span class="nav-count">${q}</span>`:''}</a>`).join('')}</nav><div class="sidebar-bottom"><a href="#settings" class="nav-item" data-action="deck-settings">${icon('book')}<span>Лексические наборы</span></a><a href="#settings" class="nav-item ${route==='settings'?'active':''}">${icon('settings')}<span>Настройки</span></a><button class="nav-item help-btn" data-action="help">${icon('help')}<span>Как это работает</span></button><div class="local-status"><span></span> ${accountUser?'Прогресс привязан к аккаунту':'Без аккаунта · только этот браузер'}</div></div></aside>`;
 }
 function headerProfile(){
   const label=accountUser?'Профиль':'Войти в аккаунт';
@@ -469,7 +469,7 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
   const pending=state.session&&state.session.phase!=='result',reviewCount=s.q.length+hardDue;
   const primary=reviewCount?['Начать повторение','reviews',`Задач на сегодня: ${formatCount(reviewCount)}.`]:
     n?['Начать тренировку','new',`${day(n)} · новых ${deckUnit()}: ${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length}.`]:null;
-  return `${heading(esc(deck().deck.title))}
+  return `${heading(esc(deck().deck.title),'','<a class="btn subtle change-deck" href="#settings" data-action="deck-settings">Изменить набор</a>')}
   <div class="dashboard-layout"><div class="dashboard-main">${pending?resumeCard(state.session):`<section class="neo hero${reviewCount?' review-hero':''}">
     <div class="hero-copy"><h2>${reviewCount?'Время повторить':n?'Следующее занятие':(phrases()?'Все новые фразы изучены':'Все новые слова изучены')}</h2>
       <p>${primary?.[2]||'Даты следующих повторений есть в плане.'}</p>
@@ -596,8 +596,8 @@ function statisticsPage(){
 function studySettingsPanels(){
   const isAdmin=Boolean(accountUser&&sharedDecks?.admin);
   const sessionInProgress=state.session&&state.session.phase!=='result';
-  return `<section class="neo settings-panel">
-    <h2>${icon('book')} Учебные материалы</h2>
+  return `<section id="deck-settings" class="neo settings-panel" tabindex="-1" aria-labelledby="deck-settings-title">
+    <h2 id="deck-settings-title">${icon('book')} Учебные материалы</h2>
     <label class="field-label" for="deck-select">Активная колода</label>
     <select id="deck-select" class="neo-select full" ${sessionInProgress?'disabled':''}>${deckOptions()}</select>
     ${sessionInProgress?'<p class="tiny">Чтобы сменить колоду, заверши текущую тренировку.</p>':''}
@@ -1132,6 +1132,16 @@ function render(options={}){
   if(options.focusAnswer!==false&&route==='study'&&state.session?.phase!=='study'&&!state.session?.feedback)requestAnimationFrame(()=>{if(!studyMoving&&!app.inert)$('#answer')?.focus();});
 }
 async function actions(action,el){
+  if(action==='deck-settings'){
+    navigate('settings');
+    const panel=$('#deck-settings');
+    if(!panel)return;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.classList.add('deck-settings-highlight');
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:'nearest',behavior:reduce?'instant':'smooth'});
+    return;
+  }
   if(action==='close')return closeModal();
   if(action==='quick-lookup')return openDictionaryOverlay('',el);
   if(action==='translate-context'){

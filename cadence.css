@@ -1003,3 +1003,30 @@
   letter-spacing: normal;
   color: var(--muted);
 }
+
+#app[data-route=dashboard] .page-heading:has(.change-deck) {
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+
+.change-deck {
+  margin-inline-start: auto;
+  min-height: 44px;
+}
+
+.deck-settings-highlight {
+  animation: deck-settings-highlight 1.5s ease-out;
+}
+
+@keyframes deck-settings-highlight {
+  0%, 35% { outline: 3px solid var(--accent); outline-offset: 3px; }
+  100% { outline: 3px solid transparent; outline-offset: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-settings-highlight {
+    animation: none;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
