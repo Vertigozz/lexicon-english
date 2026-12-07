@@ -469,7 +469,7 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
   const pending=state.session&&state.session.phase!=='result',reviewCount=s.q.length+hardDue;
   const primary=reviewCount?['Начать повторение','reviews',`Задач на сегодня: ${formatCount(reviewCount)}.`]:
     n?['Начать тренировку','new',`${day(n)} · новых ${deckUnit()}: ${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length}.`]:null;
-  return `${heading(esc(deck().deck.title),'','<a class="btn subtle change-deck" href="#settings" data-action="deck-settings">Изменить набор</a>')}
+  return `${heading(esc(deck().deck.title))}
   <div class="dashboard-layout"><div class="dashboard-main">${pending?resumeCard(state.session):`<section class="neo hero${reviewCount?' review-hero':''}">
     <div class="hero-copy"><h2>${reviewCount?'Время повторить':n?'Следующее занятие':(phrases()?'Все новые фразы изучены':'Все новые слова изучены')}</h2>
       <p>${primary?.[2]||'Даты следующих повторений есть в плане.'}</p>
