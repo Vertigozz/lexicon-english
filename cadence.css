@@ -1030,3 +1030,7 @@
     outline-offset: 3px;
   }
 }
+
+.dashboard-voice-link {
+  margin-block-end: 1rem;
+}

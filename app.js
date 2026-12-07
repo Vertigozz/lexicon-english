@@ -477,8 +477,8 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
     </div>
     ${reviewCount?'<img class="review-hero-art" src="./images/review-watch.webp?v=2" alt="">':progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
   </section>`}
-  ${state.activeDeckId===SPOKEN_CATALOG_ID?'<p><a class="btn subtle" href="#say-it">Скажи по-английски</a></p>':''}
   <div class="dashboard-progress">
+  ${state.activeDeckId===SPOKEN_CATALOG_ID?'<p class="dashboard-voice-link"><a class="btn subtle" href="#say-it">Скажи по-английски</a></p>':''}
   <div class="stat-grid">
     <div class="neo stat">
       <span class="stat-icon blue">${icon('book')}</span>
