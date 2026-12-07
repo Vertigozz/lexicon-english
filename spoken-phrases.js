@@ -23,9 +23,57 @@ const speechErrors = {
   network: 'Не удалось подключиться к распознаванию. Попробуй ещё раз или введи ответ.'
 };
 
-export function mountSpokenPhrase(root, {words, getSettings, today, save, pronounce}) {
+export function createVoiceInput({onTranscript, onStatus}) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognition, word, disposed = false;
+  let recognition = null;
+  const cancel = () => {
+    const active = recognition;
+    recognition = null;
+    active?.abort();
+  };
+  const toggle = () => {
+    if (!Recognition) {
+      onStatus('Этот браузер не поддерживает распознавание. Можно ввести ответ.');
+      return;
+    }
+    if (recognition) {
+      recognition.stop();
+      return;
+    }
+    const active = new Recognition();
+    recognition = active;
+    active.lang = 'en-US';
+    active.interimResults = false;
+    let recognized = false;
+    const finish = message => {
+      if (recognition !== active) return;
+      recognition = null;
+      onStatus(message);
+    };
+    active.onresult = event => {
+      if (recognition !== active) return;
+      const transcript = event.results[event.resultIndex]?.[0]?.transcript?.trim();
+      if (transcript) {
+        recognized = true;
+        onTranscript(transcript);
+        onStatus('Текст можно поправить.');
+      }
+    };
+    active.onerror = event => finish(speechErrors[event.error] || 'Не удалось разобрать ответ. Попробуй ещё раз.');
+    active.onend = () => finish(recognized ? 'Текст можно поправить.' :
+      'Речь не распознана. Попробуй ещё раз или введи ответ.');
+    try {
+      active.start();
+      onStatus('Слушаю…', true);
+    } catch {
+      finish('Не удалось запустить микрофон. Можно ввести ответ.');
+    }
+  };
+  return {supported:Boolean(Recognition), cancel, toggle};
+}
+
+export function mountSpokenPhrase(root, {words, getSettings, today, save, pronounce}) {
+  let word, disposed = false;
   const form = root.querySelector('form');
   const prompt = root.querySelector('h2');
   const input = form.elements.answer;
@@ -36,21 +84,23 @@ export function mountSpokenPhrase(root, {words, getSettings, today, save, pronou
   const next = root.querySelector('[data-next]');
   const listen = root.querySelector('[data-listen]');
   const reference = root.querySelector('[data-reference]');
-  const cancel = () => {
-    const active = recognition;
-    recognition = null;
-    active?.abort();
-  };
+  const voice = createVoiceInput({
+    onTranscript: value => {input.value = value;},
+    onStatus: (message, listening) => {
+      mic.textContent = listening ? 'Остановить запись' : 'Говорить';
+      status.textContent = message;
+    }
+  });
   const reset = () => {
-    cancel();
+    voice.cancel();
     word = spokenQueue(words, getSettings(), today())[0];
     form.hidden = !word;
     result.hidden = true;
     input.disabled = check.disabled = false;
     input.value = '';
-    mic.disabled = !Recognition;
+    mic.disabled = !voice.supported;
     mic.textContent = 'Говорить';
-    status.textContent = word && !Recognition ? 'Этот браузер не поддерживает распознавание. Можно ввести ответ.' : '';
+    status.textContent = word && !voice.supported ? 'Этот браузер не поддерживает распознавание. Можно ввести ответ.' : '';
     prompt.textContent = word ? (word.recallPrompt || word.translations[0]) : 'На сегодня всё';
     if (!word) {
       const firstDate = words.map(item => record(getSettings(), item)?.nextDate).filter(Boolean).sort()[0];
@@ -61,45 +111,14 @@ export function mountSpokenPhrase(root, {words, getSettings, today, save, pronou
   };
 
   mic.addEventListener('click', () => {
-    if (!Recognition || !word || check.disabled) return;
-    if (recognition) {
-      recognition.stop();
-      return;
-    }
-    const active = new Recognition();
-    recognition = active;
-    active.lang = 'en-US';
-    active.interimResults = false;
-    const finish = message => {
-      if (recognition !== active) return;
-      recognition = null;
-      mic.textContent = 'Говорить';
-      status.textContent = message;
-    };
-    active.onresult = event => {
-      if (recognition !== active) return;
-      const transcript = event.results[event.resultIndex]?.[0]?.transcript?.trim();
-      if (transcript) {
-        input.value = transcript;
-        finish('Проверь распознанный текст и нажми «Проверить».');
-      }
-    };
-    active.onerror = event => finish(speechErrors[event.error] || 'Не удалось разобрать ответ. Попробуй ещё раз.');
-    active.onend = () => finish('Речь не распознана. Попробуй ещё раз или введи ответ.');
-    try {
-      active.start();
-      mic.textContent = 'Остановить запись';
-      status.textContent = 'Слушаю…';
-    } catch {
-      finish('Не удалось запустить микрофон. Можно ввести ответ.');
-    }
+    if (word && !check.disabled) voice.toggle();
   });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const answer = input.value.trim();
     if (!word || check.disabled || !answer) return;
-    cancel();
+    voice.cancel();
     input.disabled = mic.disabled = check.disabled = true;
     const clean = value => normalizeAnswer(value, true).replace(/[,;:]/g, '').replace(/\s+/g, ' ');
     const accepted = [word.word, ...(word.acceptedAnswers || [])].map(clean);
@@ -117,5 +136,5 @@ export function mountSpokenPhrase(root, {words, getSettings, today, save, pronou
   next.addEventListener('click', () => {reset(); prompt.focus();});
   listen.addEventListener('click', () => pronounce(word.word, 'en-US'));
   reset();
-  return () => {disposed = true; cancel();};
+  return () => {disposed = true; voice.cancel();};
 }
