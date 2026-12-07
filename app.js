@@ -1,3 +1,4 @@
+import {mountSpokenPhrase} from './spoken-phrases.js?v=1';
 import {lookupWord,searchWord,sourceURL,WIKI_LICENSE} from './wiktionary.js?v=14';
 import {Favorites,deckFavoriteEntry} from './favorites.js?v=38';
 import {SharedDecks,installSharedDecks} from './shared-decks.js?v=63';
@@ -11,7 +12,7 @@ import {practiceAnswers,rememberPracticeDraft,selectPracticeTask,nextUnansweredT
 import {CloudSync,configured} from './cloud.js?v=63';
 import {accountPanel,statusText,cloudTimeText} from './account-panel.js?v=53';
 import {AuthScreen} from './auth-screen.js?v=36';
-import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
+import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_ID,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
 import {copy,contextSources,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=64';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
@@ -415,7 +416,7 @@ function headerProfile(){
   const href=accountUser?'#profile':'#auth';
   return `<a href="${href}" class="icon-btn header-profile${accountUser?' is-signed-in':''}" aria-label="${label}" title="${label}"${accountUser&&route==='profile'?' aria-current="page"':''}>${icon('cat','profile-cat')}${accountUser?'<span class="profile-status" aria-hidden="true">'+icon('check')+'</span>':''}</a>`;
 }
-function shell(body){const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка',pairs:'Найти пары',speaking:'Разговорная практика'};
+function shell(body){const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка','say-it':'Скажи по-английски',pairs:'Найти пары',speaking:'Разговорная практика'};
   return `${sidebar()}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${reviewQueue(state).length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile()}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
 }
 function heading(title,sub,action=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(new Intl.DateTimeFormat('ru',{weekday:'long',day:'numeric',month:'long',timeZone:state.settings.timeZone}).format(new Date()))}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action}</div>`;}
@@ -444,6 +445,26 @@ function resumeCard(session){
     <div class="hero-actions">${btn('Продолжить тренировку '+icon('arrow'),'resume','primary')}</div>
   </section>`;
 }
+let disposeSpokenPhrase;
+function spokenPhrasePage(){
+  if(state.activeDeckId!==SPOKEN_CATALOG_ID)return heading('Скажи по-английски','Выбери колоду «500 фраз для разговора» в настройках.')+'<a class="btn subtle" href="#settings">Открыть настройки</a>';
+  return `${heading('Скажи по-английски','Переведи реплику вслух. Фразы с ошибками вернутся на следующий день.')}
+  <section class="neo vocabulary-panel" id="spoken-phrase">
+    <h2 tabindex="-1"></h2>
+    <form>
+      <p><button class="btn subtle" type="button" data-mic>Говорить</button></p>
+      <label class="field-label" for="spoken-answer">Распознанный текст или ответ с клавиатуры</label>
+      <input id="spoken-answer" class="neo-input full" name="answer" lang="en" autocomplete="off" spellcheck="false" required>
+      <p><button class="btn primary" type="submit">Проверить</button></p>
+    </form>
+    <p role="status"></p>
+    <div data-result hidden>
+      <p>Ответ колоды <strong lang="en" data-reference></strong></p>
+      <button class="btn subtle" type="button" data-listen>Озвучить</button>
+      <button class="btn primary" type="button" data-next>Следующая фраза</button>
+    </div>
+  </section>`;
+}
 function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.length?s.learnedWords/deck().words.length*100:0,ready=s.q.length>0,hardDue=s.hard.filter(x=>x.date<=today()).length,next=s.q[0];
   const pending=state.session&&state.session.phase!=='result',reviewCount=s.q.length+hardDue;
   const primary=reviewCount?['Начать повторение','reviews',`Задач на сегодня: ${formatCount(reviewCount)}.`]:
@@ -456,6 +477,7 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
     </div>
     ${reviewCount?'<img class="review-hero-art" src="./images/review-watch.webp?v=2" alt="">':progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
   </section>`}
+  ${state.activeDeckId===SPOKEN_CATALOG_ID?'<p><a class="btn subtle" href="#say-it">Скажи по-английски</a></p>':''}
   <div class="dashboard-progress">
   <div class="stat-grid">
     <div class="neo stat">
@@ -1078,6 +1100,8 @@ function applyTheme(theme){
 }
 function render(options={}){
   if(!authReady)return;
+  disposeSpokenPhrase?.();
+  disposeSpokenPhrase=null;
   if(route!=='study'||state.session?.phase!=='study')revealedStudyCard=null;
   applyTheme(state.settings.theme);
   const app=$('#app');
@@ -1098,8 +1122,10 @@ function render(options={}){
   }
   if(speakingView)clearSpeaking();
   app.dataset.route=route;
-  const pages={dashboard,today:todayPage,vocabulary:vocabularyPage,dictionary:externalDictionaryPage,favorites:favoritesPage,roadmap:roadmapPage,statistics:statisticsPage,profile:profilePage,settings:settingsPage,study:()=>studyPage(options),speaking:speakingPage,pairs:pairsPage};
+  const pages={dashboard,today:todayPage,vocabulary:vocabularyPage,dictionary:externalDictionaryPage,favorites:favoritesPage,roadmap:roadmapPage,statistics:statisticsPage,profile:profilePage,settings:settingsPage,study:()=>studyPage(options),speaking:speakingPage,pairs:pairsPage,'say-it':spokenPhrasePage};
   app.innerHTML=shell((route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||dashboard)());
+  const spokenRoot=$('#spoken-phrase');
+  if(spokenRoot)disposeSpokenPhrase=mountSpokenPhrase(spokenRoot,{words:deck().words,getSettings:()=>state.settings,today,save:()=>save(),pronounce:pronounceWord});
   if(route==='pairs')pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),scope});
   if(route==='study')fitStudyWord();
   if(route==='speaking')mountSpeakingPage();
