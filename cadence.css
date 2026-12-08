@@ -1059,3 +1059,28 @@
     padding-top: var(--touch-size);
   }
 }
+
+.speech-voice-setting {
+  padding-block: 1rem;
+}
+
+.speech-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .625rem;
+}
+
+.speech-voice-controls > select {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.speech-voice-setting small {
+  display: block;
+  margin-top: .5rem;
+  color: var(--muted);
+}
+
+.speech-voice-setting small:empty {
+  display: none;
+}

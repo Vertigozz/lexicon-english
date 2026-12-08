@@ -48,13 +48,54 @@ function pronunciationHTML(entry){
     ${variants.length?variants.map(v=>`<p class="dictionary-ipa" lang="en">[${esc(v.ipa)}]</p>`).join(''):`<p class="tiny">${entry.source_revision===null?'Транскрипция недоступна.':entry.pronunciations===null||entry.pronunciations===undefined?'Транскрипция ещё не загружена.':'В статье нет транскрипции.'}</p>`}
   </div>`;
 }
-function pronounceWord(word,language='en-GB'){
-  if(!state.settings.sound)return toast('Включи произношение в настройках.');
+const voicePreferenceKey='lexicon-speech-voice';
+let preferredVoiceURI='';
+try{preferredVoiceURI=localStorage.getItem(voicePreferenceKey)||'';}catch{}
+
+function englishVoices(){
+  return (window.speechSynthesis?.getVoices()||[]).filter(voice=>/^en(?:[-_]|$)/i.test(voice.lang));
+}
+function updateVoiceSelector(){
+  const select=$('#speech-voice'),status=$('#speech-voice-status');
+  if(!select)return;
+  const voices=englishVoices();
+  select.replaceChildren(new Option('Автоматически', ''));
+  for(const voice of voices)select.add(new Option(`${voice.name} · ${voice.lang}`,voice.voiceURI));
+  const missing=preferredVoiceURI&&!voices.some(voice=>voice.voiceURI===preferredVoiceURI);
+  if(missing){
+    const option=new Option('Сохранённый голос недоступен',preferredVoiceURI);
+    option.disabled=true;
+    select.add(option);
+  }
+  select.value=preferredVoiceURI;
+  select.disabled=!window.speechSynthesis||(!voices.length&&!missing);
+  $('#preview-speech-voice').disabled=!window.speechSynthesis;
+  status.textContent=!window.speechSynthesis?'В этом браузере озвучка недоступна.':
+    missing?'Пока используется автоматический голос.':
+    voices.length?'':'Браузер пока не предоставил список английских голосов.';
+}
+function setVoicePreference(uri){
+  preferredVoiceURI=uri;
+  try{
+    if(uri)localStorage.setItem(voicePreferenceKey,uri);
+    else localStorage.removeItem(voicePreferenceKey);
+  }catch{}
+  updateVoiceSelector();
+}
+window.speechSynthesis?.addEventListener('voiceschanged',updateVoiceSelector);
+
+function pronounceWord(word,language='en-GB',{preview=false}={}){
+  if(!preview&&!state.settings.sound)return toast('Включи произношение в настройках.');
   if(!('speechSynthesis' in window))return toast('Этот браузер не поддерживает озвучку.');
   speechSynthesis.cancel();
+  const voice=preferredVoiceURI?englishVoices().find(option=>option.voiceURI===preferredVoiceURI):null;
   const utterance=new SpeechSynthesisUtterance(word);
-  utterance.lang=language;utterance.rate=.85;
-  utterance.onerror=()=>toast('Английский голос недоступен. Проверь настройки устройства.');
+  if(voice)utterance.voice=voice;
+  utterance.lang=voice?.lang||language;
+  utterance.rate=.85;
+  utterance.onerror=event=>{
+    if(event.error!=='canceled'&&event.error!=='interrupted')toast('Английский голос недоступен. Проверь настройки устройства.');
+  };
   speechSynthesis.speak(utterance);
 }
 function resultIdentity(entry){
@@ -615,8 +656,19 @@ function studySettingsPanels(){
     </section>
   </section>`:''}`;
 }
+function voiceSettings(){
+  return `<div class="speech-voice-setting">
+    <label class="field-label" for="speech-voice">Голос озвучки</label>
+    <div class="speech-voice-controls">
+      <select id="speech-voice" class="neo-select full" aria-describedby="speech-voice-scope speech-voice-status"><option value="">Автоматически</option></select>
+      ${btn(icon('sound')+' Прослушать','preview-speech-voice','subtle','id="preview-speech-voice" type="button"')}
+    </div>
+    <small id="speech-voice-scope">Выбор сохраняется в этом браузере.</small>
+    <small id="speech-voice-status" role="status"></small>
+  </div>`;
+}
 function settingsPage(){return `${heading('Всё по-твоему','Твой темп, твои данные, твоё пространство.',speakingConfig.enabled?'<a class="btn subtle mobile-speaking-link" href="#speaking">'+icon('sound')+' Разговорная практика</a>':'')}<div class="settings-grid">${studySettingsPanels()}
-  <section class="neo settings-panel"><h2>${icon('sun')} Комфорт</h2><div class="setting-row"><div><strong>Тёмная тема</strong><small>Мягкие поверхности в вечерних оттенках</small></div><button class="switch ${state.settings.theme==='dark'?'on':''}" role="switch" aria-checked="${state.settings.theme==='dark'}" aria-label="Тёмная тема" data-action="theme"><span></span></button></div><div class="setting-row"><div><strong>Произношение</strong><small>Английский голос твоего устройства</small></div><button class="switch ${state.settings.sound?'on':''}" role="switch" aria-checked="${state.settings.sound}" aria-label="Произношение" data-action="sound"><span></span></button></div><div class="setting-row"><div><strong>Автоозвучка фразы</strong><small>После проверки ответа в Fill the Gaps, если включено произношение</small></div><button class="switch ${state.settings.autoSpeakPhrase===true?'on':''}" type="button" role="switch" aria-checked="${state.settings.autoSpeakPhrase===true}" aria-label="Автоозвучка фразы" data-action="auto-speak-phrase"><span></span></button></div><p>${'speechSynthesis' in window?'Для озвучки используется синтез речи браузера. Доступность офлайн зависит от установленных голосов.':'В этом браузере озвучка недоступна.'}</p></section><section class="neo settings-panel"><h2>${icon('download')} Резервная копия</h2><p>Сохрани колоды, журнал ответов, очередь SRS и настройки в одном файле. Файл также позволяет перенести прежние результаты с другого адреса сайта.</p><div class="button-row">${btn(icon('download')+' Скачать копию','backup','primary')}${btn(icon('upload')+' Восстановить','restore','subtle')}</div><p class="tiny">Восстановление и импорт словаря — разные операции. Перед заменой данных будет предварительный отчёт.</p>${btn('Отчёт в Markdown','markdown','text-btn')}</section><section class="neo settings-panel danger-zone"><h2>Управление прогрессом</h2><p>Начать заново можно в любой момент. Сброс затрагивает только активную колоду; слова остаются.</p><div class="button-row">${btn('Обнулить прогресс','reset','subtle danger-text')}</div></section></div>`;}
+  <section class="neo settings-panel"><h2>${icon('sun')} Комфорт</h2><div class="setting-row"><div><strong>Тёмная тема</strong><small>Мягкие поверхности в вечерних оттенках</small></div><button class="switch ${state.settings.theme==='dark'?'on':''}" role="switch" aria-checked="${state.settings.theme==='dark'}" aria-label="Тёмная тема" data-action="theme"><span></span></button></div><div class="setting-row"><div><strong>Произношение</strong><small>Озвучка английских слов и фраз</small></div><button class="switch ${state.settings.sound?'on':''}" role="switch" aria-checked="${state.settings.sound}" aria-label="Произношение" data-action="sound"><span></span></button></div>${voiceSettings()}<div class="setting-row"><div><strong>Автоозвучка фразы</strong><small>После проверки ответа в Fill the Gaps, если включено произношение</small></div><button class="switch ${state.settings.autoSpeakPhrase===true?'on':''}" type="button" role="switch" aria-checked="${state.settings.autoSpeakPhrase===true}" aria-label="Автоозвучка фразы" data-action="auto-speak-phrase"><span></span></button></div></section><section class="neo settings-panel"><h2>${icon('download')} Резервная копия</h2><p>Сохрани колоды, журнал ответов, очередь SRS и настройки в одном файле. Файл также позволяет перенести прежние результаты с другого адреса сайта.</p><div class="button-row">${btn(icon('download')+' Скачать копию','backup','primary')}${btn(icon('upload')+' Восстановить','restore','subtle')}</div><p class="tiny">Восстановление и импорт словаря — разные операции. Перед заменой данных будет предварительный отчёт.</p>${btn('Отчёт в Markdown','markdown','text-btn')}</section><section class="neo settings-panel danger-zone"><h2>Управление прогрессом</h2><p>Начать заново можно в любой момент. Сброс затрагивает только активную колоду; слова остаются.</p><div class="button-row">${btn('Обнулить прогресс','reset','subtle danger-text')}</div></section></div>`;}
 let modalOpener;
 function showModal(title,body,wide=false){
   const root=$('#modal-root');
@@ -1135,6 +1187,7 @@ function render(options={}){
   app.innerHTML=shell((route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||dashboard)());
   const answerMic=$('#answer-mic');
   if(answerMic)mountAnswerVoice(answerMic);
+  if(route==='settings')updateVoiceSelector();
   if(route==='pairs')pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),scope});
   if(route==='study')fitStudyWord();
   if(route==='speaking')mountSpeakingPage();
@@ -1295,6 +1348,7 @@ async function actions(action,el){
   if(action==='finish'){state.session=null;finishPendingCatalogActivation(state);await save();navigate('dashboard');return;}
   if(action==='after-result'){const a=state.session,success=a.result.success;state.session=null;finishPendingCatalogActivation(state);await save();if(a.deckId!==state.activeDeckId){navigate('dashboard');toast(copy.ready);return;}if(success)return navigate('today');if(a.kind==='final')return startFinal();if(a.kind==='review'||a.kind==='difficult'){navigate('today');toast('Следующая попытка назначена на завтра.');return;}return startSession(a.module,a.kind);}
   if(action==='final')return startFinal();
+  if(action==='preview-speech-voice')return pronounceWord('Hello! What are you up to today?',deck().deck.pronunciation||'en-GB',{preview:true});
   if(action==='sound'){state.settings.sound=!state.settings.sound;await save();return render();}
   if(action==='auto-speak-phrase'){
     state.settings.autoSpeakPhrase=state.settings.autoSpeakPhrase!==true;
@@ -1345,7 +1399,7 @@ document.addEventListener('submit',e=>{
   }
   if(e.target.id==='new-password-form'){e.preventDefault();const form=e.target,button=form.querySelector('button');button.disabled=true;cloud.updatePassword($('#new-password').value).then(()=>{closeModal();toast('Пароль обновлён.');}).catch(err=>authMessage(err.message)).finally(()=>button.disabled=false);return;}if(e.target.id==='answer-form'){e.preventDefault();if(state.session?.feedback)nextQuestion();else checkCurrent();}});
 document.addEventListener('input',e=>{if(e.target.id==='dictionary-search-form-query')dictionary.query=e.target.value;if(e.target.id==='dictionary-overlay-form-query')overlayDictionary.query=e.target.value;if(e.target.id==='answer'){const a=state.session;if(!a)return;a.input=e.target.value;try{localStorage.setItem('lexicon-draft',JSON.stringify({sessionId:a.id,index:a.index,taskId:a.tasks[a.index]?.attemptId,phase:a.phase,input:a.input}));}catch{}clearTimeout(saveTimer);saveTimer=setTimeout(save,250);}if(e.target.id==='word-search'){filters.search=e.target.value;$('#word-list').innerHTML=wordList();}});
-document.addEventListener('change',async e=>{const el=e.target;try{if(el.id==='import-file')await previewImport(el.files[0]);if(el.id==='restore-file')await previewRestore(el.files[0]);if(el.id==='module-filter'){filters.module=el.value;$('#word-list').innerHTML=wordList();}if(el.id==='status-filter'){filters.status=el.value;$('#word-list').innerHTML=wordList();}if(el.id==='deck-select'){if(state.session&&state.session.phase!=='result'){render();toast('Сначала заверши текущую тренировку.');return;}state.session=null;state.activeDeckId=el.value;filters={search:'',module:'',status:'all'};await save();render();}}catch(err){toast(err.message);}});
+document.addEventListener('change',async e=>{const el=e.target;try{if(el.id==='speech-voice')return setVoicePreference(el.value);if(el.id==='import-file')await previewImport(el.files[0]);if(el.id==='restore-file')await previewRestore(el.files[0]);if(el.id==='module-filter'){filters.module=el.value;$('#word-list').innerHTML=wordList();}if(el.id==='status-filter'){filters.status=el.value;$('#word-list').innerHTML=wordList();}if(el.id==='deck-select'){if(state.session&&state.session.phase!=='result'){render();toast('Сначала заверши текущую тренировку.');return;}state.session=null;state.activeDeckId=el.value;filters={search:'',module:'',status:'all'};await save();render();}}catch(err){toast(err.message);}});
 document.addEventListener('keydown',e=>{const modal=$('[role="dialog"]');if(modal){
   if(e.key==='Escape')closeModal();if(e.key==='Tab'){const els=[...modal.querySelectorAll('button:not(:disabled),a[href],input,select,summary,[tabindex="0"]')].filter(x=>x.getClientRects().length),first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}return;}
   if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.closest('[data-study-card]')&&
