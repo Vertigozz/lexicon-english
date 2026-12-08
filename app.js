@@ -1,4 +1,4 @@
-import {createVoiceInput,mountSpokenPhrase} from './spoken-phrases.js?v=2';
+import {createVoiceInput} from './spoken-phrases.js?v=3';
 import {lookupWord,searchWord,sourceURL,WIKI_LICENSE} from './wiktionary.js?v=14';
 import {Favorites,deckFavoriteEntry} from './favorites.js?v=38';
 import {SharedDecks,installSharedDecks} from './shared-decks.js?v=63';
@@ -12,7 +12,7 @@ import {practiceAnswers,rememberPracticeDraft,selectPracticeTask,nextUnansweredT
 import {CloudSync,configured} from './cloud.js?v=63';
 import {accountPanel,statusText,cloudTimeText} from './account-panel.js?v=53';
 import {AuthScreen} from './auth-screen.js?v=36';
-import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_ID,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
+import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
 import {copy,contextSources,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=64';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
@@ -212,7 +212,11 @@ const authHash=new URLSearchParams(location.hash.slice(1)),authQuery=new URLSear
 const emailLinkError=authHash.has('error_code')||authQuery.has('error_code');
 const emailConfirmed=authHash.get('type')==='signup'&&authHash.has('access_token');
 const recoveryLink=authHash.get('type')==='recovery'||authQuery.has('reset-password');
-let state,route=emailConfirmed||emailLinkError||recoveryLink?'dashboard':location.hash.slice(1)||'dashboard',storageError='',filters={search:'',module:'',status:'all'},pendingImport=null,saveTimer,toastTimer;
+function pageRoute(){
+  if(location.hash==='#say-it')history.replaceState(null,'','#dashboard');
+  return location.hash.slice(1)||'dashboard';
+}
+let state,route=emailConfirmed||emailLinkError||recoveryLink?'dashboard':pageRoute(),storageError='',filters={search:'',module:'',status:'all'},pendingImport=null,saveTimer,toastTimer;
 const authSession = {
   read(key) { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } },
   write(key, value) { try { if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch {} }
@@ -408,16 +412,15 @@ function log(type,data){appendEvent(state,makeEvent(state,type,data));}
 function navigate(next){route=next;location.hash=next;render();window.scrollTo({top:0,behavior:'instant'});}
 function stats(){const p=progress(),ms=Object.values(p.modules),q=reviewQueue(state),learned=ms.filter(m=>m.covered).length;return {p,ms,q,learned,...learningTotals(state,p),mastered:ms.filter(m=>m.stage===5).length,hard:Object.values(p.difficult),due:q.filter(m=>m.nextDate===today()).length,overdue:q.filter(m=>m.nextDate<today()).length};}
 function sidebar(){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);const q=reviewQueue(state).length;
-  if(state.activeDeckId===SPOKEN_CATALOG_ID)nav.push(['say-it','sound','Скажи по-английски']);
   if (speakingConfig.enabled) nav.push(['speaking','sound','Разговорная практика']);
-  return `<aside class="sidebar"><a href="#dashboard" class="brand" aria-label="Lexicon, главная"><span class="brand-mark">${icon('book')}</span>lexicon<span class="brand-dot">.</span></a><div class="sidebar-label">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div><nav aria-label="Главная навигация">${nav.map(([r,i,t])=>`<a href="#${r}" ${r==='pairs'||r==='say-it'?`aria-label="${t}"`:''} class="nav-item ${r==='speaking'?'speaking-nav':r==='say-it'?'say-it-nav':''} ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'active':''}" ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'aria-current="page"':''}>${icon(i)}<span>${r==='pairs'?'<span class="pair-nav-full">Найти пары</span><span class="pair-nav-short" aria-hidden="true">Пары</span>':r==='say-it'?'<span class="pair-nav-full">Скажи по-английски</span><span class="pair-nav-short" aria-hidden="true">Устно</span>':t}</span>${r==='today'&&q?`<span class="nav-count">${q}</span>`:''}</a>`).join('')}</nav><div class="sidebar-bottom"><a href="#settings" class="nav-item" data-action="deck-settings">${icon('book')}<span>Лексические наборы</span></a><a href="#settings" class="nav-item ${route==='settings'?'active':''}">${icon('settings')}<span>Настройки</span></a><button class="nav-item help-btn" data-action="help">${icon('help')}<span>Как это работает</span></button><div class="local-status"><span></span> ${accountUser?'Прогресс привязан к аккаунту':'Без аккаунта · только этот браузер'}</div></div></aside>`;
+  return `<aside class="sidebar"><a href="#dashboard" class="brand" aria-label="Lexicon, главная"><span class="brand-mark">${icon('book')}</span>lexicon<span class="brand-dot">.</span></a><div class="sidebar-label">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div><nav aria-label="Главная навигация">${nav.map(([r,i,t])=>`<a href="#${r}" ${r==='pairs'?`aria-label="${t}"`:''} class="nav-item ${r==='speaking'?'speaking-nav':''} ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'active':''}" ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'aria-current="page"':''}>${icon(i)}<span>${r==='pairs'?'<span class="pair-nav-full">Найти пары</span><span class="pair-nav-short" aria-hidden="true">Пары</span>':t}</span>${r==='today'&&q?`<span class="nav-count">${q}</span>`:''}</a>`).join('')}</nav><div class="sidebar-bottom"><a href="#settings" class="nav-item" data-action="deck-settings">${icon('book')}<span>Лексические наборы</span></a><a href="#settings" class="nav-item ${route==='settings'?'active':''}">${icon('settings')}<span>Настройки</span></a><button class="nav-item help-btn" data-action="help">${icon('help')}<span>Как это работает</span></button><div class="local-status"><span></span> ${accountUser?'Прогресс привязан к аккаунту':'Без аккаунта · только этот браузер'}</div></div></aside>`;
 }
 function headerProfile(){
   const label=accountUser?'Профиль':'Войти в аккаунт';
   const href=accountUser?'#profile':'#auth';
   return `<a href="${href}" class="icon-btn header-profile${accountUser?' is-signed-in':''}" aria-label="${label}" title="${label}"${accountUser&&route==='profile'?' aria-current="page"':''}>${icon('cat','profile-cat')}${accountUser?'<span class="profile-status" aria-hidden="true">'+icon('check')+'</span>':''}</a>`;
 }
-function shell(body){const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка','say-it':'Скажи по-английски',pairs:'Найти пары',speaking:'Разговорная практика'};
+function shell(body){const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка',pairs:'Найти пары',speaking:'Разговорная практика'};
   return `${sidebar()}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${reviewQueue(state).length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile()}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
 }
 function heading(title,sub,action=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(new Intl.DateTimeFormat('ru',{weekday:'long',day:'numeric',month:'long',timeZone:state.settings.timeZone}).format(new Date()))}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action}</div>`;}
@@ -444,26 +447,6 @@ function resumeCard(session){
     <img class="resume-art" src="./images/resume-london.webp?v=2" alt="">
     ${hasPosition?`<progress class="resume-progress" aria-label="Позиция в текущем этапе" max="${total}" value="${index+1}"></progress>`:''}
     <div class="hero-actions">${btn('Продолжить тренировку '+icon('arrow'),'resume','primary')}</div>
-  </section>`;
-}
-let disposeSpokenPhrase;
-function spokenPhrasePage(){
-  if(state.activeDeckId!==SPOKEN_CATALOG_ID)return heading('Скажи по-английски','Выбери колоду «500 фраз для разговора» в настройках.')+'<a class="btn subtle" href="#settings">Открыть настройки</a>';
-  return `${heading('Скажи по-английски','Переведи реплику вслух. Фразы с ошибками вернутся на следующий день.')}
-  <section class="neo vocabulary-panel" id="spoken-phrase">
-    <h2 tabindex="-1"></h2>
-    <form>
-      <p><button class="btn subtle" type="button" data-mic>Говорить</button></p>
-      <label class="field-label" for="spoken-answer">Распознанный текст или ответ с клавиатуры</label>
-      <input id="spoken-answer" class="neo-input full" name="answer" lang="en" autocomplete="off" spellcheck="false" required>
-      <p><button class="btn primary" type="submit">Проверить</button></p>
-    </form>
-    <p role="status"></p>
-    <div data-result hidden>
-      <p>Ответ колоды <strong lang="en" data-reference></strong></p>
-      <button class="btn subtle" type="button" data-listen>Озвучить</button>
-      <button class="btn primary" type="button" data-next>Следующая фраза</button>
-    </div>
   </section>`;
 }
 function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.length?s.learnedWords/deck().words.length*100:0,ready=s.q.length>0,hardDue=s.hard.filter(x=>x.date<=today()).length,next=s.q[0];
@@ -855,14 +838,14 @@ function flipStudyCard(card){
   next.classList.toggle('primary',revealed);
   next.classList.toggle('text-btn',!revealed);
 }
-let recallVoice;
-function mountRecallVoice(mic){
-  const input=$('#answer'),status=$('#recall-voice-status');
+let answerVoice;
+function mountAnswerVoice(mic){
+  const input=$('#answer'),status=$('#answer-voice-status');
   const current=()=>mic.isConnected&&route==='study'&&!studyMoving&&!state.session?.feedback;
-  recallVoice=createVoiceInput({
+  answerVoice=createVoiceInput({
     onTranscript: transcript=>{
       if(!current())return;
-      input.value=transcript;
+      input.value=phrases()?transcript:transcript.replace(/[.!?…]+$/u,'').trimEnd()||transcript;
       input.dispatchEvent(new Event('input',{bubbles:true}));
     },
     onStatus: (message,listening=false)=>{
@@ -873,7 +856,7 @@ function mountRecallVoice(mic){
       status.textContent=message;
     }
   });
-  mic.addEventListener('click',()=>{if(current())recallVoice.toggle();});
+  mic.addEventListener('click',()=>{if(current())answerVoice.toggle();});
 }
 
 function studyPage({animateAnswer,animateResult}={}){const a=state.session;if(!a)return `${heading('Время для английского','Небольшой шаг к свободному владению языком.')}<div class="empty-state neo"><h2>${phrases()?'Начнём с десяти фраз?':'Начнём с десяти слов?'}</h2><p>Сначала познакомимся, затем проверим, что запомнилось.</p>${btn('Начать тренировку '+icon('arrow'),'train','primary')}</div>`;
@@ -889,9 +872,8 @@ function studyPage({animateAnswer,animateResult}={}){const a=state.session;if(!a
   const revealAnswer=Boolean(animateAnswer&&animateAnswer===t.attemptId);
   const isReview=a.kind==='review'||a.kind==='difficult';
   const compactRecall=t.type==='recall'&&isReview;
-  const voiceRecall=t.type==='recall'&&a.deckId===SPOKEN_CATALOG_ID;
-  const showRecallMic=voiceRecall&&!a.feedback;
-  return `<div class="study-top"><button class="text-btn" data-action="pause">${icon('chevron','back-icon')} Сохранить и выйти</button><span>${a.kind==='difficult'?difficultLabel():a.kind==='final'?'Итоговая проверка':day(a.module)} · ${phaseLabel(t.type)}</span>${badge(a.kind==='initial'?(t.type==='recall'?'Шаг 2 из 3':'Шаг 3 из 3'):a.kind==='review'?'Повторение R'+a.stage:'Дополнительная практика','muted')}</div><div class="study-container">${exerciseProgress(ix+1,total,'Вопрос')}<section class="neo exercise-card ${allowsPronunciation||showBookmark||voiceRecall?'with-speech':''} ${voiceRecall?'voice-recall-card':''} ${showBookmark&&accountUser?'with-bookmark':''}" data-study-card tabindex="-1">${showRecallMic?`<div class="exercise-card-actions">${entryAction(`<button class="btn icon-btn" id="recall-mic" type="button" aria-label="Ответить голосом" aria-pressed="false">${icon('microphone')}</button>`,'Ответить голосом')}</div>`:''}${a.feedback&&(allowsPronunciation||showBookmark)?`<div class="exercise-card-actions">${studyCardActions(w,{speech:allowsPronunciation,bookmark:showBookmark})}</div>`:''}<div class="exercise-kicker">${t.type==='gaps'?(phrases()?'ВОССТАНОВИ ФРАЗУ В КОНТЕКСТЕ':'ВОССТАНОВИ СЛОВО В КОНТЕКСТЕ'):t.type==='enru'?'ВСПОМНИ РУССКОЕ ЗНАЧЕНИЕ':(phrases()?'ВСПОМНИ АНГЛИЙСКУЮ ФРАЗУ':'ВСПОМНИ АНГЛИЙСКОЕ СЛОВО')}</div><h1 class="exercise-question ${t.type==='gaps'?'cloze-question':''}" lang="${t.type==='recall'?'ru':'en'}">${c?gapSentence(c,a,revealAnswer):esc(t.type==='enru'?w.word:w.recallPrompt||w.translations.join('; '))}${t.type==='recall'&&a.feedback?` <span class="recall-solution">— <span lang="en" class="gap-answer${revealAnswer?' gap-reveal':''}">${esc(recallAnswer(a,w))}</span></span>`:''}</h1>${c?`<p class="exercise-translation">${esc(c.ru)}</p>`:t.type==='enru'?'<p class="exercise-translation">Введи одно из русских значений</p>':''}${c&&a.feedback?contextPhraseActions():''}<form id="answer-form" aria-label="Ответ на вопрос ${ix+1}"><label for="answer" class="sr-only">${t.type==='enru'?'Русский перевод':(phrases()?'Английская фраза':'Английское слово')}</label><div class="study-answer-row">${studyCardPager(ix,total)}<input id="answer" data-session-id="${esc(a.id)}" data-task-index="${a.index}" data-task-id="${esc(t.attemptId)}" data-phase="${esc(a.phase)}" class="neo-input answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" lang="${t.type==='enru'?'ru':'en'}" placeholder="${t.type==='enru'?'Введи перевод…':(phrases()?'Введи английскую фразу…':'Введи английское слово…')}" value="${esc(a.input)}" ${a.feedback?'disabled':''} ${compactRecall?'':'aria-describedby="answer-help"'}></div>${compactRecall?'':`<div id="answer-help" class="input-hint">${a.feedback?'':t.type==='gaps'?(phrases()?'Введи пропущенную фразу':'Введи только пропущенное слово'):(phrases()?'Регистр, лишние пробелы и знак в конце не учитываются':'Регистр и пробелы по краям не учитываются')}</div>`}${showRecallMic?'<p id="recall-voice-status" class="recall-voice-status" role="status"></p>':''}${a.feedback?feedbackHTML(a,w,c,t.type,revealAnswer):btn('Проверить '+icon('arrow'),'check','primary full','type="submit"')}</form>${a.kind!=='final'&&!a.feedback?`<div class="known-word-action">${btn(phrases()?'Уже знаю эту фразу':'Уже знаю это слово','known-word','text-btn',`data-id="${esc(w.id)}" type="button"`)}</div>`:''}</section>${isReview?'':`<div class="exercise-foot">${icon('lock')} Ответ сохраняется автоматически <span>Enter — ${a.feedback?(nextUnansweredTask(a)<0?'посмотреть результат':'продолжить'):'проверить'}</span></div>`}</div>`;
+  const showVoiceMic=(t.type==='recall'||t.type==='gaps')&&!a.feedback;
+  return `<div class="study-top"><button class="text-btn" data-action="pause">${icon('chevron','back-icon')} Сохранить и выйти</button><span>${a.kind==='difficult'?difficultLabel():a.kind==='final'?'Итоговая проверка':day(a.module)} · ${phaseLabel(t.type)}</span>${badge(a.kind==='initial'?(t.type==='recall'?'Шаг 2 из 3':'Шаг 3 из 3'):a.kind==='review'?'Повторение R'+a.stage:'Дополнительная практика','muted')}</div><div class="study-container">${exerciseProgress(ix+1,total,'Вопрос')}<section class="neo exercise-card ${allowsPronunciation||showBookmark||showVoiceMic?'with-speech':''} ${showVoiceMic?'voice-answer-card':''} ${showBookmark&&accountUser?'with-bookmark':''}" data-study-card tabindex="-1">${showVoiceMic?`<div class="exercise-card-actions">${entryAction(`<button class="btn icon-btn" id="answer-mic" type="button" aria-label="Ответить голосом" aria-pressed="false">${icon('microphone')}</button>`,'Ответить голосом')}</div>`:''}${a.feedback&&(allowsPronunciation||showBookmark)?`<div class="exercise-card-actions">${studyCardActions(w,{speech:allowsPronunciation,bookmark:showBookmark})}</div>`:''}<div class="exercise-kicker">${t.type==='gaps'?(phrases()?'ВОССТАНОВИ ФРАЗУ В КОНТЕКСТЕ':'ВОССТАНОВИ СЛОВО В КОНТЕКСТЕ'):t.type==='enru'?'ВСПОМНИ РУССКОЕ ЗНАЧЕНИЕ':(phrases()?'ВСПОМНИ АНГЛИЙСКУЮ ФРАЗУ':'ВСПОМНИ АНГЛИЙСКОЕ СЛОВО')}</div><h1 class="exercise-question ${t.type==='gaps'?'cloze-question':''}" lang="${t.type==='recall'?'ru':'en'}">${c?gapSentence(c,a,revealAnswer):esc(t.type==='enru'?w.word:w.recallPrompt||w.translations.join('; '))}${t.type==='recall'&&a.feedback?` <span class="recall-solution">— <span lang="en" class="gap-answer${revealAnswer?' gap-reveal':''}">${esc(recallAnswer(a,w))}</span></span>`:''}</h1>${c?`<p class="exercise-translation">${esc(c.ru)}</p>`:t.type==='enru'?'<p class="exercise-translation">Введи одно из русских значений</p>':''}${c&&a.feedback?contextPhraseActions():''}<form id="answer-form" aria-label="Ответ на вопрос ${ix+1}"><label for="answer" class="sr-only">${t.type==='enru'?'Русский перевод':(phrases()?'Английская фраза':'Английское слово')}</label><div class="study-answer-row">${studyCardPager(ix,total)}<input id="answer" data-session-id="${esc(a.id)}" data-task-index="${a.index}" data-task-id="${esc(t.attemptId)}" data-phase="${esc(a.phase)}" class="neo-input answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" lang="${t.type==='enru'?'ru':'en'}" placeholder="${t.type==='enru'?'Введи перевод…':(phrases()?'Введи английскую фразу…':'Введи английское слово…')}" value="${esc(a.input)}" ${a.feedback?'disabled':''} ${compactRecall?'':'aria-describedby="answer-help"'}></div>${compactRecall?'':`<div id="answer-help" class="input-hint">${a.feedback?'':t.type==='gaps'?(phrases()?'Введи пропущенную фразу':'Введи только пропущенное слово'):(phrases()?'Регистр, лишние пробелы и знак в конце не учитываются':'Регистр и пробелы по краям не учитываются')}</div>`}${showVoiceMic?'<p id="answer-voice-status" class="answer-voice-status" role="status"></p>':''}${a.feedback?feedbackHTML(a,w,c,t.type,revealAnswer):btn('Проверить '+icon('arrow'),'check','primary full','type="submit"')}</form>${a.kind!=='final'&&!a.feedback?`<div class="known-word-action">${btn(phrases()?'Уже знаю эту фразу':'Уже знаю это слово','known-word','text-btn',`data-id="${esc(w.id)}" type="button"`)}</div>`:''}</section>${isReview?'':`<div class="exercise-foot">${icon('lock')} Ответ сохраняется автоматически <span>Enter — ${a.feedback?(nextUnansweredTask(a)<0?'посмотреть результат':'продолжить'):'проверить'}</span></div>`}</div>`;
 }
 function feedbackHTML(a,w,c,type,animate){
   const f=a.feedback;
@@ -918,7 +900,7 @@ async function checkCurrent(){
   if(studyMoving||!a||a.feedback||a.phase==='result'||a.phase==='study')return;
   const answer=$('#answer')?.value??a.input;
   if(!normalize(answer)){toast('Введи ответ или «—», если пока не помнишь слово.');$('#answer')?.focus();return;}
-  recallVoice?.cancel();
+  answerVoice?.cancel();
   const t=a.tasks[a.index],w=deck().words.find(w=>w.id===t.wordId);
   const accepted=practiceAnswers(t,w),result=checkAnswer(answer,accepted,phrases()&&t.type!=='enru');
   const attempt={id:t.attemptId,type:'attempt',at:new Date().toISOString(),date:today(),deckId:state.activeDeckId,sessionId:a.id,wordId:w.id,exerciseId:t.exerciseId||`${w.id}:${t.type}`,exerciseType:t.type,answer,...result};
@@ -1124,10 +1106,8 @@ function applyTheme(theme){
 }
 function render(options={}){
   if(!authReady)return;
-  recallVoice?.cancel();
-  recallVoice=null;
-  disposeSpokenPhrase?.();
-  disposeSpokenPhrase=null;
+  answerVoice?.cancel();
+  answerVoice=null;
   if(route!=='study'||state.session?.phase!=='study')revealedStudyCard=null;
   applyTheme(state.settings.theme);
   const app=$('#app');
@@ -1148,12 +1128,10 @@ function render(options={}){
   }
   if(speakingView)clearSpeaking();
   app.dataset.route=route;
-  const pages={dashboard,today:todayPage,vocabulary:vocabularyPage,dictionary:externalDictionaryPage,favorites:favoritesPage,roadmap:roadmapPage,statistics:statisticsPage,profile:profilePage,settings:settingsPage,study:()=>studyPage(options),speaking:speakingPage,pairs:pairsPage,'say-it':spokenPhrasePage};
+  const pages={dashboard,today:todayPage,vocabulary:vocabularyPage,dictionary:externalDictionaryPage,favorites:favoritesPage,roadmap:roadmapPage,statistics:statisticsPage,profile:profilePage,settings:settingsPage,study:()=>studyPage(options),speaking:speakingPage,pairs:pairsPage};
   app.innerHTML=shell((route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||dashboard)());
-  const recallMic=$('#recall-mic');
-  if(recallMic)mountRecallVoice(recallMic);
-  const spokenRoot=$('#spoken-phrase');
-  if(spokenRoot)disposeSpokenPhrase=mountSpokenPhrase(spokenRoot,{words:deck().words,getSettings:()=>state.settings,today,save:()=>save(),pronounce:pronounceWord});
+  const answerMic=$('#answer-mic');
+  if(answerMic)mountAnswerVoice(answerMic);
   if(route==='pairs')pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),scope});
   if(route==='study')fitStudyWord();
   if(route==='speaking')mountSpeakingPage();
@@ -1401,7 +1379,7 @@ document.addEventListener('pointerup',event=>{
   }
 });
 window.addEventListener('hashchange',()=>{
-  const next=location.hash.slice(1)||'dashboard';
+  const next=pageRoute();
   if(next===route)return;
   closeModal();
   route=next;
@@ -1410,7 +1388,7 @@ window.addEventListener('hashchange',()=>{
   if(route!=='study')$('#content')?.focus({preventScroll:true});
   if(route==='favorites'&&accountUser)refreshFavorites();
 });
-window.addEventListener('pagehide',()=>recallVoice?.cancel());
+window.addEventListener('pagehide',()=>answerVoice?.cancel());
 window.addEventListener('online',()=>{render();cloud?.sync();});window.addEventListener('offline',()=>{if(accountUser)cloudStatus.mode='offline';render();});
 async function refreshLocal(){if(!state)return;const activeScope=scope;const saved=await readState(activeScope);if(saved&&activeScope===scope){const before=JSON.stringify(state.session);applySaved(saved);if(route!=='study'||before!==JSON.stringify(state.session))render();}cloud?.sync();}
 window.addEventListener('storage',e=>{if(e.key==='lexicon-storage-changed'){try{if(JSON.parse(e.newValue)?.scope===scope)refreshLocal().catch(console.warn);}catch{}}});

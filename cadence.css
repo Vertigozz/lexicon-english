@@ -1032,20 +1032,20 @@
   }
 }
 
-.voice-recall-card .exercise-kicker {
+.voice-answer-card .exercise-kicker {
   padding-inline: calc(var(--touch-size) + .5rem);
 }
 
-.voice-recall-card .answer-input {
+.voice-answer-card .answer-input {
   text-align: start;
 }
 
-#recall-mic[aria-pressed=true] {
+#answer-mic[aria-pressed=true] {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.recall-voice-status {
+.answer-voice-status {
   min-height: 1.2em;
   margin: .5rem 0 1rem;
   color: var(--muted);
@@ -1054,7 +1054,7 @@
 }
 
 @media (max-width: 359px) {
-  .voice-recall-card .exercise-kicker {
+  .voice-answer-card .exercise-kicker {
     padding-inline: 0;
     padding-top: var(--touch-size);
   }
