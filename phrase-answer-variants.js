@@ -1,4 +1,5 @@
 import {normalizeAnswer} from './core.js?v=63';
+import {PHRASE_CATALOG_ID,SPOKEN_CATALOG_ID} from './catalog.js?v=64';
 
 // Reviewed for the 500-phrase deck. Keys are complete utterances, so forms
 // such as “I'd” and “it's” are expanded according to their particular meaning.
@@ -72,7 +73,35 @@ const variants = new Map([
   ["you've got this", ["you have got this"]],
 ]);
 
-export function phraseAnswerVariants(task, word, accepted) {
+// Only answer spans in the 200-phrase deck are paired. Subjects and verbs
+// outside the blank stay in place, and the negative question keeps inversion.
+const constructionForms = [
+  ["i don't know if", "i do not know if"],
+  ["i don't think", "i do not think"],
+  ["i'm not sure", "i am not sure"],
+  ["why don't we", "why do we not"],
+  ["i'm going to", "i am going to"],
+  ["that's right", "that is right"],
+  ["i'm afraid", "i am afraid"],
+  ["i'm looking forward to", "i am looking forward to"],
+  ["i'm used to", "i am used to"],
+  ["isn't it", "is it not"],
+  ["you don't have to", "you do not have to"],
+  ["can't afford to", "cannot afford to"],
+  ["couldn't afford to", "could not afford to"],
+];
+
+export function phraseAnswerVariants(task, word, accepted, deckId) {
+  if (task.type !== 'recall' && task.type !== 'gaps') return [];
+  if (deckId === PHRASE_CATALOG_ID) {
+    const normalized = new Set(accepted.map(answer => normalizeAnswer(answer, true)));
+    return constructionForms.flatMap(([short, full]) => {
+      if (normalized.has(short) && !normalized.has(full)) return [full];
+      if (normalized.has(full) && !normalized.has(short)) return [short];
+      return [];
+    });
+  }
+  if (deckId !== SPOKEN_CATALOG_ID) return [];
   const canonical = normalizeAnswer(word.word, true);
   if (!accepted.some(answer => normalizeAnswer(answer, true) === canonical)) return [];
   if (task.type === 'gaps') {

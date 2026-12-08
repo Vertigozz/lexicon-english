@@ -1,4 +1,4 @@
-import {phraseAnswerVariants} from './phrase-answer-variants.js?v=1';
+import {phraseAnswerVariants} from './phrase-answer-variants.js?v=2';
 import {createVoiceInput} from './spoken-phrases.js?v=3';
 import {lookupWord,searchWord,sourceURL,WIKI_LICENSE} from './wiktionary.js?v=14';
 import {Favorites,deckFavoriteEntry} from './favorites.js?v=38';
@@ -13,7 +13,7 @@ import {practiceAnswers,rememberPracticeDraft,selectPracticeTask,nextUnansweredT
 import {CloudSync,configured} from './cloud.js?v=63';
 import {accountPanel,statusText,cloudTimeText} from './account-panel.js?v=53';
 import {AuthScreen} from './auth-screen.js?v=36';
-import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_ID,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
+import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
 import {copy,contextSources,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=64';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
@@ -904,8 +904,7 @@ async function checkCurrent(){
   answerVoice?.cancel();
   const t=a.tasks[a.index],w=deck().words.find(w=>w.id===t.wordId);
   const accepted=practiceAnswers(t,w);
-  const variants=a.deckId===SPOKEN_CATALOG_ID&&(t.type==='recall'||t.type==='gaps')
-    ?phraseAnswerVariants(t,w,accepted):[];
+  const variants=phraseAnswerVariants(t,w,accepted,a.deckId);
   const result=checkAnswer(answer,[...accepted,...variants],phrases()&&t.type!=='enru');
   const attempt={id:t.attemptId,type:'attempt',at:new Date().toISOString(),date:today(),deckId:state.activeDeckId,sessionId:a.id,wordId:w.id,exerciseId:t.exerciseId||`${w.id}:${t.type}`,exerciseType:t.type,answer,...result};
   appendEvent(state,attempt);
