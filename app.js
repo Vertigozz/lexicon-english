@@ -1,5 +1,5 @@
 import {phraseAnswerVariants} from './phrase-answer-variants.js?v=2';
-import {createVoiceInput} from './spoken-phrases.js?v=3';
+import {createVoiceInput} from './spoken-phrases.js?v=4';
 import {lookupWord,searchWord,sourceURL,WIKI_LICENSE} from './wiktionary.js?v=14';
 import {Favorites,deckFavoriteEntry} from './favorites.js?v=38';
 import {SharedDecks,installSharedDecks} from './shared-decks.js?v=63';
@@ -87,6 +87,7 @@ window.speechSynthesis?.addEventListener('voiceschanged',updateVoiceSelector);
 function pronounceWord(word,language='en-GB',{preview=false}={}){
   if(!preview&&!state.settings.sound)return toast('Включи произношение в настройках.');
   if(!('speechSynthesis' in window))return toast('Этот браузер не поддерживает озвучку.');
+  answerVoice.cancel();
   speechSynthesis.cancel();
   const voice=preferredVoiceURI?englishVoices().find(option=>option.voiceURI===preferredVoiceURI):null;
   const utterance=new SpeechSynthesisUtterance(word);
@@ -891,24 +892,30 @@ function flipStudyCard(card){
   next.classList.toggle('primary',revealed);
   next.classList.toggle('text-btn',!revealed);
 }
-let answerVoice;
+let answerVoiceTarget;
+const answerVoice=createVoiceInput({
+  onTranscript: transcript=>answerVoiceTarget?.onTranscript(transcript),
+  onStatus: (message,phase)=>answerVoiceTarget?.onStatus(message,phase)
+});
 function mountAnswerVoice(mic){
   const input=$('#answer'),status=$('#answer-voice-status');
   const current=()=>mic.isConnected&&route==='study'&&!studyMoving&&!state.session?.feedback;
-  answerVoice=createVoiceInput({
+  answerVoiceTarget={
     onTranscript: transcript=>{
       if(!current())return;
       input.value=phrases()?transcript:transcript.replace(/[.!?…]+$/u,'').trimEnd()||transcript;
       input.dispatchEvent(new Event('input',{bubbles:true}));
     },
-    onStatus: (message,listening=false)=>{
+    onStatus: (message,phase)=>{
       if(!current())return;
+      const listening=phase==='listening';
       mic.innerHTML=icon(listening?'stopRecording':'microphone');
       mic.setAttribute('aria-label',listening?'Остановить запись':'Ответить голосом');
       mic.setAttribute('aria-pressed',String(listening));
+      mic.setAttribute('aria-disabled',String(phase==='starting'||phase==='finishing'));
       status.textContent=message;
     }
-  });
+  };
   mic.addEventListener('click',()=>{if(current())answerVoice.toggle();});
 }
 
@@ -953,7 +960,7 @@ async function checkCurrent(){
   if(studyMoving||!a||a.feedback||a.phase==='result'||a.phase==='study')return;
   const answer=$('#answer')?.value??a.input;
   if(!normalize(answer)){toast('Введи ответ или «—», если пока не помнишь слово.');$('#answer')?.focus();return;}
-  answerVoice?.cancel();
+  answerVoice.cancel({silent:true});
   const t=a.tasks[a.index],w=deck().words.find(w=>w.id===t.wordId);
   const accepted=practiceAnswers(t,w);
   const variants=phraseAnswerVariants(t,w,accepted,a.deckId);
@@ -1161,8 +1168,8 @@ function applyTheme(theme){
 }
 function render(options={}){
   if(!authReady)return;
-  answerVoice?.cancel();
-  answerVoice=null;
+  answerVoiceTarget=null;
+  answerVoice.cancel({silent:true});
   if(route!=='study'||state.session?.phase!=='study')revealedStudyCard=null;
   applyTheme(state.settings.theme);
   const app=$('#app');
@@ -1445,7 +1452,7 @@ window.addEventListener('hashchange',()=>{
   if(route!=='study')$('#content')?.focus({preventScroll:true});
   if(route==='favorites'&&accountUser)refreshFavorites();
 });
-window.addEventListener('pagehide',()=>answerVoice?.cancel());
+window.addEventListener('pagehide',()=>answerVoice.cancel());
 window.addEventListener('online',()=>{render();cloud?.sync();});window.addEventListener('offline',()=>{if(accountUser)cloudStatus.mode='offline';render();});
 async function refreshLocal(){if(!state)return;const activeScope=scope;const saved=await readState(activeScope);if(saved&&activeScope===scope){const before=JSON.stringify(state.session);applySaved(saved);if(route!=='study'||before!==JSON.stringify(state.session))render();}cloud?.sync();}
 window.addEventListener('storage',e=>{if(e.key==='lexicon-storage-changed'){try{if(JSON.parse(e.newValue)?.scope===scope)refreshLocal().catch(console.warn);}catch{}}});
