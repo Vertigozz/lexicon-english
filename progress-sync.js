@@ -1,9 +1,9 @@
-import {openStorage,readState,writeState} from './storage.js?v=2';
+import {openStorage,readState,writeState} from './storage.js?v=3';
 import {starter} from './data/seed.js';
-import {stampState,mergeStates} from './sync-state.js?v=2';
-import {mergeSavedState} from './session-draft.js?v=2';
+import {stampState,mergeStates,snapshotState,freezeDeck} from './sync-state.js?v=3';
+import {mergeSavedState} from './session-draft.js?v=3';
 import {reconcileKnownSession} from './known.js?v=1';
-import {CloudSync,configured} from './cloud.js?v=64';
+import {CloudSync,configured} from './cloud.js?v=65';
 import {statusText,cloudTimeText} from './account-panel.js?v=53';
 import {CATALOG_ID,PHRASE_CATALOG_ID,SPOKEN_CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog} from './catalog.js?v=64';
 import {copy} from './credits.js?v=64';
@@ -42,15 +42,18 @@ export function createProgressSync({
     pendingWrites++;
     cloudStatus.saving = true;
     paintCloudStatus();
+    state.decks.forEach(freezeDeck);
+    const previousSync = state.sync;
     stampState(state,lastSaved,deviceId);
-    lastSaved = structuredClone(state);
+    const changed = previousSync !== state.sync || cloudStatus.localError;
+    lastSaved = snapshotState(state);
     try {
       const saved = await write(state,targetScope);
       if (scope !== targetScope) return true;
       applySaved(saved);
       cloudStatus.localError = false;
       storageError = '';
-      if (schedule) cloud?.schedule();
+      if (schedule && changed) cloud?.schedule();
       return true;
     } catch {
       if (scope === targetScope) {
@@ -90,7 +93,7 @@ export function createProgressSync({
   function applyIncoming(saved,fromCloud) {
     const before = JSON.stringify(state.session);
     applySaved(saved);
-    if (fromCloud) lastSaved = structuredClone(saved);
+    if (fromCloud) lastSaved = snapshotState(saved);
     if (nav.route !== 'study' || before !== JSON.stringify(state.session)) render();
   }
 
@@ -109,7 +112,7 @@ export function createProgressSync({
       if (request !== accountRequest) return;
       scope = nextScope;
       state = next || initialState(bundledCatalog || starter);
-      lastSaved = state.sync ? structuredClone(state) : null;
+      lastSaved = state.sync ? snapshotState(state) : null;
       addBundledPhrases();
       await save(false);
       if (request !== accountRequest) return;
@@ -303,9 +306,13 @@ export function createProgressSync({
 
   async function start(loadFeatures,ready) {
     bindLifecycle();
-    const idb = await openStorage();
+    let idb;
     try {
+      idb = await openStorage(() => {
+        $('#app').innerHTML = '<div class="boot">Обновляем хранилище<span>Закрой остальные вкладки Lexicon. Обновление продолжится автоматически.</span></div>';
+      });
       state = await read();
+      if (state?.sync) lastSaved = snapshotState(state);
     } catch {
       storageError='Не удалось открыть сохранённые данные. Перезагрузи страницу, данные не перезаписаны.';
       $('#app').innerHTML='<div class="boot">Не удалось открыть базу данных<span>Перезагрузи страницу. Существующие данные не перезаписаны.</span></div>';

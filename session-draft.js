@@ -1,4 +1,4 @@
-import {mergeStates} from './sync-state.js?v=2';
+import {mergeStates} from './sync-state.js?v=3';
 
 // A DOM field can still show the previous task while an async save completes.
 // Preserve typing only when that field belongs to the task being restored.

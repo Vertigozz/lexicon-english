@@ -1,5 +1,5 @@
 import {cloudConfig} from './cloud-config.js';
-import {mergeStates,packState,unpackState,stateSignature} from './sync-state.js?v=2';
+import {mergeStates,packState,unpackState,sameState,snapshotState} from './sync-state.js?v=3';
 import {validateBackup} from './core.js?v=63';
 
 export const configured=Boolean(cloudConfig.url&&cloudConfig.publishableKey);
@@ -58,7 +58,7 @@ export class CloudSync {
   }
   async setUser(user){
     if((this.user?.id||null)===(user?.id||null)&&this.started)return this.accountTransition;
-    this.started=true;this.generation++;this.user=user;this.dirty=false;this.lastSyncedUser=null;clearTimeout(this.timer);this.timer=null;
+    this.started=true;this.generation++;this.user=user;this.dirty=false;this.lastSyncedUser=null;this.checkpoint=null;clearTimeout(this.timer);this.timer=null;
     const generation=this.generation;
     this.accountTransition=(async()=>{
       await this.account(user);
@@ -80,6 +80,26 @@ export class CloudSync {
   async updatePassword(password){const {error}=await this.client.auth.updateUser({password});if(error)throw error;}
   async logout(){await this.sync(true);const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error;await this.setUser(null);}
   schedule(){if(!this.user)return;this.dirty=true;this.changeVersion++;this.status('pending');clearTimeout(this.timer);this.timer=setTimeout(()=>{this.timer=null;this.sync();},1500);}
+  async readRemote(userId,checkpoint) {
+    const select = fields => this.client.from('lexicon_progress')
+      .select(fields).eq('user_id',userId).maybeSingle()
+      .abortSignal(AbortSignal.timeout(15000));
+    if (checkpoint?.userId === userId) {
+      const {data,error} = await select('revision,updated_at');
+      if (error) throw error;
+      if (data && data.revision === checkpoint.revision) {
+        return {row:data,remote:checkpoint.local,cached:true};
+      }
+    }
+    const {data:row,error} = await select('document,revision,updated_at');
+    if (error) throw error;
+    if (!row) return {row:null,remote:null};
+    const remote = unpackState(row.document,this.catalog());
+    const errors = validateBackup({format:'lexicon-backup',version:1,state:remote});
+    if (errors.length) throw new Error('Облачная копия не прошла проверку. Локальные данные сохранены.');
+    return {row,remote};
+  }
+
   sync(strict=false){
     const user=this.user,generation=this.generation;
     if(!user)return Promise.resolve();
@@ -91,26 +111,38 @@ export class CloudSync {
       if(!navigator.onLine){this.status('offline');if(strict)throw new Error('Подключись к интернету и повтори синхронизацию.');return;}
       if(strict||this.dirty||this.lastSyncedUser!==user.id)this.status('syncing');
       try {
-        for(let attempt=0;attempt<6;attempt++){
-          const {data:row,error}=await this.client.from('lexicon_progress').select('document,revision,updated_at').eq('user_id',user.id).maybeSingle().abortSignal(AbortSignal.timeout(15000));
-          if(error)throw error;if(generation!==this.generation)return;
-          let remote=null;
-          if(row){remote=unpackState(row.document,this.catalog());const errors=validateBackup({format:'lexicon-backup',version:1,state:remote});if(errors.length)throw new Error('Облачная копия не прошла проверку. Локальные данные сохранены.');}
-          const local=await this.read(user.id);
-          if(!local)throw new Error('Локальная копия ещё не готова.');
-          const merged=mergeStates(local,remote),document=packState(merged,this.catalog());
-          let savedAt=row?.updated_at;
-          if(!row||stateSignature(row.document)!==stateSignature(document)){
+        for (let attempt=0; attempt<6; attempt++) {
+          // A checkpoint is the last verified common state. Always re-read
+          // after a conflicting write, an explicit sync or an account change.
+          const checkpoint = !strict && !attempt ? this.checkpoint : null;
+          const {row,remote,cached} = await this.readRemote(user.id,checkpoint);
+          if (generation !== this.generation) return;
+          const local = await this.read(user.id);
+          if (generation !== this.generation) return;
+          if (!local) throw new Error('Локальная копия ещё не готова.');
+          if (cached && sameState(local,remote) && version === this.changeVersion) {
+            this.dirty = false;
+            this.status('synced',row.updated_at);
+            return true;
+          }
+          const merged = mergeStates(local,remote);
+          let savedAt = row?.updated_at, revision = row?.revision;
+          const document = packState(merged,this.catalog());
+          const needsUpload = cached ? !sameState(remote,merged)
+            : !row || !sameState(row.document.state,document.state);
+          if (needsUpload) {
             const {data:commit,error:writeError}=await this.client.rpc('lexicon_save_progress',{expected_revision:row?.revision||0,new_document:document}).abortSignal(AbortSignal.timeout(15000));
             if(writeError)throw writeError;if(generation!==this.generation)return;
             if(!commit?.length)continue;
             savedAt=commit[0].updated_at;
+            revision=commit[0].revision;
           }
-          const needsMerge=stateSignature(local)!==stateSignature(merged);
+          const needsMerge=!sameState(local,merged);
           const saved=needsMerge?await this.write(merged,user.id):await this.read(user.id);
           if(generation!==this.generation)return;
           if(needsMerge)await this.changed(saved);
-          if(stateSignature(packState(saved,this.catalog()))!==stateSignature(document))continue;
+          if(!sameState(saved,merged))continue;
+          this.checkpoint = revision == null ? null : {userId:user.id,revision,local:snapshotState(saved)};
           if(version===this.changeVersion)this.dirty=false;
           this.lastSyncedUser=user.id;this.status(this.dirty?'pending':'synced',savedAt);return !this.dirty;
         }

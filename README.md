@@ -39,3 +39,27 @@ Run `node --test tests/*.test.mjs` with Node 22.18+ or 24+. For timing compariso
 serve each revision locally and follow the instructions in `tests/browser.cjs`.
 When changing a module, update its versioned imports, including the importing
 modules up to the entry point, plus the asset list and cache name in `sw.js`.
+
+## Progress storage
+
+IndexedDB version 2 uses one transaction across three stores per save. The
+`app` header keeps settings, the current session, sync metadata and references
+to `decks` and `events`. Deck keys are [scope, deck ID]. Event keys are
+[scope, position] so imported event order is preserved. An append normally
+writes one new event. A reset or reordered merge can rewrite shifted positions.
+Scope is either guest or the account ID.
+
+The first read of each legacy profile replaces its full record atomically.
+Close old tabs if the database upgrade is blocked. Do not downgrade the database
+or clear it to roll back. Clients opening version 1 cannot read version 2.
+The localStorage fallback and exported backups still use full v1 snapshots.
+Use `node tests/storage-browser.cjs` with Playwright and Chromium to exercise
+the migration, rollback and concurrent writes in an isolated browser context.
+
+Treat loaded packages as immutable. To edit a package, replace it in
+`state.decks` and invalidate the plan. Snapshots can reuse frozen packages
+while keeping settings, sessions and learning history independent.
+
+Automatic sync checks the server revision before downloading a document again.
+A manual sync, conflict or account change reads the complete cloud record.
+Uploads still use the existing versioned document and revision-checked RPC.

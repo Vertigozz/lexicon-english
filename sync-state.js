@@ -11,8 +11,39 @@ function canonical(value){
 export const stateSignature=value=>JSON.stringify(canonical(value));
 // Most local copies have identical key order. Preserve the canonical comparison
 // for reordered JSON (including PostgreSQL jsonb) and conflict resolution.
-const equal = (a,b) => a === b || JSON.stringify(a) === JSON.stringify(b) ||
+export const equal = (a,b) => a === b || JSON.stringify(a) === JSON.stringify(b) ||
   stateSignature(a) === stateSignature(b);
+// Packages are replaced by imports, never edited by a training session. Only
+// share objects we have frozen recursively, including words and exercises.
+const immutable = new WeakSet();
+function freezeJSON(value) {
+  // Packages are JSON trees. Track roots only, not thousands of child nodes.
+  if (!value || typeof value !== 'object') return;
+  for (const key in value) {
+    if (Object.hasOwn(value,key) && typeof value[key] === 'object') freezeJSON(value[key]);
+  }
+  Object.freeze(value);
+}
+export function freezeDeck(value) {
+  if (!immutable.has(value)) {
+    freezeJSON(value);
+    immutable.add(value);
+  }
+  return value;
+}
+const copyDeck = deck => immutable.has(deck) ? deck : clone(deck);
+
+export function snapshotState({decks,...progress}) {
+  return {...clone(progress),decks:decks.map(copyDeck)};
+}
+
+export function sameState(left,right) {
+  if (left === right) return true;
+  if (!left || !right || left.decks.length !== right.decks.length) return false;
+  const {decks:a,...x} = left, {decks:b,...y} = right;
+  return equal(x,y) && a.every((deck,i) => equal(deck,b[i]));
+}
+
 const zero = '0000000000000000:legacy';
 const latest = (a=zero,b=zero) => a>b?a:b;
 const meta = s => s?.sync || {};
@@ -22,7 +53,7 @@ const stampFor = (s,group,key) => meta(s)[group]?.[key] || zero;
 export function stampState(state, previous, device, now=Date.now()) {
   if(previous && state.sync && state.events.length === previous.events.length &&
      state.activeDeckId === previous.activeDeckId && equal(state.session, previous.session) &&
-     equal({...state,sync:undefined},{...previous,sync:undefined}))return state;
+     sameState({...state,sync:undefined},{...previous,sync:undefined}))return state;
   const old=meta(previous), retained=meta(state);
   const clock=Math.max(now,old.clock||0,retained.clock||0)+1;
   const stamp=`${String(clock).padStart(16,'0')}:${device}`;
@@ -50,7 +81,7 @@ export function stampState(state, previous, device, now=Date.now()) {
 }
 
 export function mergeStates(left,right) {
-  if(!left)return reconcileKnownSession(clone(right));if(!right)return reconcileKnownSession(clone(left));
+  if(!left)return reconcileKnownSession(snapshotState(right));if(!right)return reconcileKnownSession(snapshotState(left));
   const a=left,b=right,m={clock:Math.max(meta(a).clock||0,meta(b).clock||0)};
   for(const group of ['settings','decks','deletedDecks','epochs']) {
     m[group]={};for(const key of keys(meta(a)[group],meta(b)[group]))m[group][key]=latest(stampFor(a,group,key),stampFor(b,group,key));
@@ -66,7 +97,7 @@ export function mergeStates(left,right) {
   const ad=new Map(a.decks.map(d=>[d.deck.id,d])),bd=new Map(b.decks.map(d=>[d.deck.id,d]));
   const decks=[...new Set([...ad.keys(),...bd.keys()])].sort().flatMap(id=>{
     const d=choose(ad.get(id),bd.get(id),stampFor(a,'decks',id),stampFor(b,'decks',id));
-    return d&&(!m.deletedDecks[id]||m.deletedDecks[id]<(m.decks[id]||zero))?[clone(d)]:[];
+    return d&&(!m.deletedDecks[id]||m.deletedDecks[id]<(m.decks[id]||zero))?[copyDeck(d)]:[];
   });
   const ids=new Set(decks.map(d=>d.deck.id)),byId=new Map();
   for(const e of [...a.events,...b.events]) {
@@ -86,8 +117,10 @@ export function mergeStates(left,right) {
 
 // The built-in 1000-word course is fetched locally instead of uploaded on every answer.
 export function packState(state,catalog) {
-  const packed=clone(state);
-  packed.decks=packed.decks.map(d=>equal(d,catalog)?{bundled:d.deck.id,revision:d.deck.catalogRevision}:d);
+  const {decks,...progress} = state;
+  const packed = clone(progress);
+  packed.decks = decks.map(d => d.deck.id === catalog?.deck.id && equal(d,catalog)
+    ? {bundled:d.deck.id,revision:d.deck.catalogRevision} : copyDeck(d));
   return {format:'lexicon-cloud',version:1,state:packed};
 }
 export function unpackState(document,catalog) {
