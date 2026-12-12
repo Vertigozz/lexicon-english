@@ -7,3 +7,35 @@ Website: https://vertigozz.github.io/lexicon-english/
 These are the website files. Learning data is stored locally for guests and in a private Supabase account after sign-in. Personal progress, passwords, database credentials and service keys are never stored in this repository. The publishable project identifier in cloud-config.js is public; row-level security protects learning records.
 
 Course attribution: [sources](data/sources.md).
+
+## Module boundaries
+
+`app.js` connects the modules and renders the selected page. It loads the exercise
+and screen modules alongside the catalogs. Only sign-in can render before the
+guest state and features are ready. Feature modules should never import `app.js`.
+
+- `navigation.js` manages routes, the page shell and dialogs. `events.js` delegates
+  input and dispatches named actions. Register each action in one controller.
+- `progress-sync.js` owns the current state, catalog startup, account changes,
+  draft saves and coordination between local storage and the cloud client.
+  Always read `store.state` again after a save or account change.
+- `overview.js` renders the dashboard, today and roadmap. `materials.js` handles
+  deck selection, catalog administration, export and restore.
+- `dictionary-controller.js` handles searches, filters, favorites and lookup dialogs.
+- `study-controller.js` connects exercises to input, feedback and navigation.
+  `speech.js` handles pronunciation, voice preferences and microphone attachment.
+  Detach voice input before replacing a question.
+
+- `learning-plan.js` reads the latest state via a getter and caches derived progress.
+  Call `invalidatePlan()` after editing a deck in place.
+- `study-session.js` builds tasks, records answers and finishes sessions.
+  The caller saves the state and renders feedback. Scheduling stays in `core.js`.
+- `vocabulary.js`, `statistics.js`, `settings.js` and `study-result.js` render
+  supplied data using helpers from `ui.js`.
+- `auth-session.js` handles link flags and per-tab guest and recovery state.
+  The cloud client still owns sign-in and synchronization.
+
+Run `node --test tests/*.test.mjs` with Node 22.18+ or 24+. For timing comparisons,
+serve each revision locally and follow the instructions in `tests/browser.cjs`.
+When changing a module, update its versioned imports, including the importing
+modules up to the entry point, plus the asset list and cache name in `sw.js`.

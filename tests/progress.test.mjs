@@ -100,7 +100,7 @@ test('reordered cloud keys do not create edits and simultaneous edits converge',
 
 test('the startup revision and offline module URLs match the release', () => {
   const source = file => readFileSync(new URL('../'+file,import.meta.url),'utf8');
-  assert.equal(source('app.js').match(/const courseRevision = '([^']+)'/)?.[1],words.deck.catalogRevision);
+  assert.equal(source('progress-sync.js').match(/const courseRevision = '([^']+)'/)?.[1],words.deck.catalogRevision);
   const html = source('index.html');
   const entry = html.match(/<script type="module" src="([^"]+)"/)[1];
   assert.ok(html.includes('rel="modulepreload" href="'+entry+'"'));
@@ -109,8 +109,9 @@ test('the startup revision and offline module URLs match the release', () => {
   for (const url of pending) {
     assert.ok(worker.includes("'"+url+"'"),url+' missing from the offline cache');
     const script = source(url.split('?')[0]);
-    for (const match of script.matchAll(/\bfrom\s*['"](\.\/[^'"]+\.js(?:\?v=\d+)?)['"]/g)) {
-      pending.add(match[1]);
+    for (const match of script.matchAll(/\b(?:from\s*|import\(\s*)['"](\.\/[^'"]+\.js(?:\?v=\d+)?)['"]/g)) {
+      // Live tutoring requires a network connection and has its own fallback.
+      if (!match[1].startsWith('./speaking.js?')) pending.add(match[1]);
     }
   }
 });
