@@ -32,7 +32,9 @@ async function trial(browser, url, width) {
     await page.locator('[data-auth=guest]').click();
     await dashboard.waitFor();
     const cold = await page.evaluate(() => window.timings);
-    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active);
+    // The registration can exist while the first offline cache is still empty.
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated',
+      null, {timeout:60000});
     await page.reload({waitUntil:'domcontentloaded'});
     await dashboard.waitFor();
     const warm = await page.evaluate(() => window.timings.dashboard);
