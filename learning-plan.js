@@ -12,8 +12,15 @@ export function createLearningPlan(readState) {
   function plan() {
     const state = readState();
     const active = deck();
-    if (cache && cache.deck === active && cache.events === state.events &&
-        cache.length === state.events.length) return cache;
+    // A card turn saves a new session and returns a fresh copy of the log.
+    // Compare contents on replacement: another tab may have changed an event
+    // without changing the number of records.
+    if (cache && cache.deck === active && cache.length === state.events.length &&
+        cache.length === cache.events.length &&
+        (cache.events === state.events || JSON.stringify(cache.events) === JSON.stringify(state.events))) {
+      cache.events = state.events;
+      return cache;
+    }
 
     const modules = new Map();
     for (const word of active.words) {

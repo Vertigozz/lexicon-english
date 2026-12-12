@@ -37,6 +37,18 @@ test('plan follows the active deck, appended events, replacement state and catal
   assert.equal(plan.plannedModule(),2);
 });
 
+test('card saves reuse the plan but same-length history edits invalidate it', () => {
+  const state = fixture(words);
+  const plan = createLearningPlan(() => state);
+  state.events.push({deckId:words.deck.id,type:'word_known',wordId:words.words[0].id,known:true});
+  const reviews = plan.plannedReviews('2026-01-02');
+  state.events = structuredClone(state.events);
+  assert.equal(plan.plannedReviews('2026-01-02'),reviews);
+  state.events = [{...state.events[0],known:false}];
+  assert.notEqual(plan.plannedReviews('2026-01-02'),reviews);
+  assert.equal(plan.progress().known.size,0);
+});
+
 for (const deck of [words,phrases]) {
   test(deck.deck.id+' completes both exercise types once and schedules R1', () => {
     const state = fixture(deck);

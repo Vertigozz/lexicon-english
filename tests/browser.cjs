@@ -1,10 +1,11 @@
 // Optional smoke test and timing comparison. Requires Playwright and Chromium.
 // node tests/browser.cjs http://localhost:8000/ [http://localhost:8001/]
 // Serve both revisions with the same compression and cache headers.
+// Pass the old URL first. DOM retention is required on the last (or only) URL.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 
-async function trial(browser, url, width) {
+async function trial(browser, url, width, checkUI) {
   const page = await browser.newPage({
     viewport:{width,height:932}, isMobile:width < 768, hasTouch:width < 768, reducedMotion:'reduce'
   });
@@ -38,33 +39,60 @@ async function trial(browser, url, width) {
     await page.reload({waitUntil:'domcontentloaded'});
     await dashboard.waitFor();
     const warm = await page.evaluate(() => window.timings.dashboard);
-    const interactions = await page.evaluate(async () => {
+    const interactions = await page.evaluate(async checkUI => {
       async function time(action) {
-        const content = document.querySelector('#content');
+        const outgoing = document.querySelector('[data-study-card]') || document.querySelector('#content').firstElementChild;
         const start = performance.now();
         await new Promise((resolve,reject) => {
           const timer = setTimeout(() => reject(new Error('Navigation timed out')),10000);
           const observer = new MutationObserver(() => {
-            if (content.isConnected) return;
+            if (outgoing.isConnected) return;
             observer.disconnect();
             clearTimeout(timer);
             resolve();
           });
-          observer.observe(document.querySelector('#app'),{childList:true});
+          observer.observe(document.querySelector('#app'),{childList:true,subtree:true});
           action();
         });
         return performance.now() - start;
       }
+      const shell = ['.sidebar','.topbar','#content','footer'].map(selector=>document.querySelector(selector));
+      await time(() => location.hash = 'vocabulary');
+      const search = document.querySelector('#word-search');
+      const apply = term => {
+        search.value = term;
+        search.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      // Exercise narrowing, widening and a query with no matching words.
+      const timings = [];
+      const row = document.querySelector('.word-row');
+      const term = row.querySelector('strong').textContent.toLowerCase();
+      for (let i=0; i<3; i++) {
+        const start = performance.now();
+        for (const value of [term[0],term.slice(0,2),term,term[0],'']) apply(value);
+        timings.push((performance.now()-start)/5);
+      }
+      const searchMs = timings.sort((a,b)=>a-b)[1];
+      const retained = row.isConnected;
+      apply('zzzzzzzzzzzz');
+      if (!document.querySelector('#word-list .empty-state')) throw new Error('Empty search');
+      document.querySelector('[data-action=reset-filters]').click();
+      if (document.querySelectorAll('.word-row').length !== 150) throw new Error('Filters');
       const map = await time(() => location.hash = 'roadmap');
       await time(() => location.hash = 'dashboard');
       const start = await time(() => document.querySelector('[data-action=new]').click());
+      const top = document.querySelector('.study-top');
       const cards = [];
       for (let i=0; i<5; i++) {
         document.querySelector('.study-flip-front [data-study-flip]').click();
         cards.push(await time(() => document.querySelector('[data-action=next-word]').click()));
       }
-      return {map,start,card:cards.sort((a,b) => a-b)[2]};
-    });
+      if (checkUI &&
+          (!retained || !top.isConnected || shell.some(node=>!node.isConnected))) {
+        throw new Error('Unexpected shell, study header or row replacement');
+      }
+      return {map,start,searchMs,card:cards.sort((a,b) => a-b)[2]};
+    },checkUI);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors,[]);
     return {...cold,warm,...interactions};
@@ -80,12 +108,12 @@ async function run(urls) {
     for (const width of [1440,430]) {
       const samples = new Map(urls.map(url => [url,[]]));
       for (let i=0; i<3; i++) {
-        for (const [url,results] of samples) results.push(await trial(browser,url,width));
+        for (const [url,results] of samples) results.push(await trial(browser,url,width,url===urls.at(-1)));
       }
       for (const [url,results] of samples) {
         const ms = {};
         for (const key of Object.keys(results[0])) {
-          ms[key] = Math.round(results.map(result => result[key]).sort((a,b) => a-b)[1]);
+          ms[key] = Number(results.map(result => result[key]).sort((a,b) => a-b)[1].toFixed(2));
         }
         console.log({url,width,medianMs:ms});
       }

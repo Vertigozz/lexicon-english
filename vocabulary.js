@@ -39,13 +39,24 @@ function wordRow(word,progress) {
   </button>`;
 }
 
-export function wordList({deck,events,filters,progress:p}){
+// The storage layer freezes packages. Replacing a package also invalidates its index.
+const searchText = new WeakMap();
+function searchable(word) {
+  let text = searchText.get(word);
+  if (text === undefined) {
+    text = normalize(word.word+' '+word.translations.join(' '));
+    if (Object.isFrozen(word)) searchText.set(word,text);
+  }
+  return text;
+}
+
+function results({deck,events,filters,progress:p}) {
   const term = normalize(filters.search);
-  const errorIds = new Set(events
+  const errorIds = filters.status === 'hard' && new Set(events
     .filter(e => e.deckId === deck.deck.id && e.type === 'attempt' && !e.correct)
     .map(e => e.wordId));
   const words = deck.words.filter(word => {
-    if (term && !normalize(word.word+' '+word.translations.join(' ')).includes(term)) return false;
+    if (term && !searchable(word).includes(term)) return false;
     if (filters.module && String(word.module) !== filters.module) return false;
     const known = p.known.has(word.id);
     switch (filters.status) {
@@ -57,5 +68,41 @@ export function wordList({deck,events,filters,progress:p}){
       default: return false;
     }
   });
-  return `<div class="list-count">Найдено ${words.length} из ${deck.words.length} ${isPhraseDeck(deck)?'фраз':'слов'}${words.length>150?' · показаны первые 150, уточни поиск':''}</div>${words.slice(0,150).map(word => wordRow(word,p)).join('')||'<div class="empty-state"><h3>Таких слов пока нет</h3><p>Попробуй другой запрос или измени фильтры.</p><button class="btn subtle" data-action="reset-filters">Сбросить фильтры</button></div>'}`;
+  const count = `Найдено ${words.length} из ${deck.words.length} ${isPhraseDeck(deck)?'фраз':'слов'}${words.length>150?' · показаны первые 150, уточни поиск':''}`;
+  return {count,visible:words.slice(0,150)};
+}
+
+const empty = '<div class="empty-state"><h3>Таких слов пока нет</h3><p>Попробуй другой запрос или измени фильтры.</p><button class="btn subtle" data-action="reset-filters">Сбросить фильтры</button></div>';
+
+export function wordList(data) {
+  const {count,visible} = results(data);
+  return `<div class="list-count">${count}</div>${visible.map(word => wordRow(word,data.progress)).join('') || empty}`;
+}
+
+// Filters only remove or insert rows. Retained rows keep their DOM and focus.
+export function updateWordList(list,data) {
+  const {count,visible} = results(data);
+  const label = list.firstElementChild;
+  if (label.textContent !== count) label.textContent = count;
+  if (!visible.length && label.nextElementSibling?.classList.contains('empty-state')) return;
+  const wanted = new Set(visible.map(word => word.id));
+  for (const row of Array.from(list.children).slice(1)) {
+    if (!wanted.has(row.dataset.id)) row.remove();
+  }
+  if (!visible.length) {
+    list.insertAdjacentHTML('beforeend',empty);
+    return;
+  }
+  let next = label.nextElementSibling;
+  let html = '';
+  for (const word of visible) {
+    if (next && next.dataset.id === String(word.id)) {
+      if (html) next.insertAdjacentHTML('beforebegin',html);
+      html = '';
+      next = next.nextElementSibling;
+    } else {
+      html += wordRow(word,data.progress);
+    }
+  }
+  if (html) list.insertAdjacentHTML('beforeend',html);
 }

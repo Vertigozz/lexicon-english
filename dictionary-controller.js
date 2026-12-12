@@ -1,7 +1,7 @@
 import {lookupWord,sourceURL,WIKI_LICENSE} from './wiktionary.js?v=14';
 import {Favorites,deckFavoriteEntry} from './favorites.js?v=38';
 import {icon,btn,esc} from './ui.js?v=1';
-import * as vocabulary from './vocabulary.js?v=1';
+import * as vocabulary from './vocabulary.js?v=2';
 
 export function createDictionary({store,nav,plan,render,heading,toast}) {
   const $ = selector => document.querySelector(selector);
@@ -206,7 +206,7 @@ export function createDictionary({store,nav,plan,render,heading,toast}) {
         $('#module-filter').value='';$('#status-filter').value='all';
       }
       $('#word-search').value='';
-      $('#word-list').innerHTML=vocabulary.wordList(vocabularyData());
+      vocabulary.updateWordList($('#word-list'),vocabularyData());
       $('#word-search').focus();
       return;
     };
@@ -266,7 +266,7 @@ export function createDictionary({store,nav,plan,render,heading,toast}) {
 
   function filter(key,value) {
     filters[key] = value;
-    $('#word-list').innerHTML = vocabulary.wordList(vocabularyData());
+    vocabulary.updateWordList($('#word-list'),vocabularyData());
   }
   return {
     actions,entryAction,speechButton,studyCardActions,canBookmarkAnsweredTask,openDictionaryOverlay,

@@ -1,10 +1,10 @@
 import {authLink,createAuthSession} from './auth-session.js?v=1';
-import {createLearningPlan} from './learning-plan.js?v=1';
+import {createLearningPlan} from './learning-plan.js?v=2';
 import {icon,deckLabel,esc,pageHeading} from './ui.js?v=1';
 import {isPhraseDeck} from './core.js?v=63';
 import {configured} from './cloud.js?v=65';
 import {accountPanel} from './account-panel.js?v=53';
-import {createNavigation} from './navigation.js?v=1';
+import {createNavigation} from './navigation.js?v=2';
 import {createProgressSync} from './progress-sync.js?v=2';
 import {AuthScreen} from './auth-screen.js?v=36';
 import {cloudConfig} from './cloud-config.js';
@@ -86,12 +86,26 @@ function ready(connected) {
   render();
 }
 
+async function savePreference(action) {
+  const ok = await store.save();
+  const app = $('#app');
+  if (!ok || app.dataset.route === 'auth' || app.querySelector('#content > .notice.error')) return render();
+  const {settings} = store.state;
+  const dark = settings.theme === 'dark';
+  if (action === 'theme') nav.syncTheme(app,dark);
+  const control = app.querySelector('.switch[data-action="'+action+'"]');
+  if (control) {
+    const on = action === 'theme' ? dark : action === 'sound' ? settings.sound : settings.autoSpeakPhrase === true;
+    control.classList.toggle('on',on);
+    control.setAttribute('aria-checked',String(on));
+  }
+}
+
 async function toggleTheme() {
   const {settings} = store.state;
   settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
   applyTheme(settings.theme);
-  await store.save();
-  render();
+  await savePreference('theme');
 }
 
 // Start the exercise and page modules alongside the catalogs, without blocking sign-in.
@@ -101,8 +115,8 @@ async function loadFeatures() {
     {actionRegistry,bindEvents},{statisticsPage},{settingsPage},{PairsQuiz}
   ] = await Promise.all([
     import('./overview.js?v=1'),
-    import('./study-controller.js?v=1'),
-    import('./dictionary-controller.js?v=1'),
+    import('./study-controller.js?v=2'),
+    import('./dictionary-controller.js?v=2'),
     import('./materials.js?v=1'),
     import('./speech.js?v=1'),
     import('./events.js?v=1'),
@@ -131,14 +145,12 @@ async function loadFeatures() {
     async sound() {
       const {settings} = store.state;
       settings.sound = !settings.sound;
-      await store.save();
-      render();
+      await savePreference('sound');
     },
     async 'auto-speak-phrase'() {
       const {settings} = store.state;
       settings.autoSpeakPhrase = settings.autoSpeakPhrase !== true;
-      await store.save();
-      render();
+      await savePreference('auto-speak-phrase');
     }
   });
   bindEvents({nav,store,study,dictionary,materials,speech,toast,actions});
@@ -207,10 +219,7 @@ function render(options={}){
     return;
   }
   if(route==='speaking'&&speakingView&&speakingAccount===accountUser?.id){
-    const themeButton=app.querySelector('[data-action="theme"]');
-    const dark=state.settings.theme==='dark';
-    themeButton?.setAttribute('aria-label',dark?'Светлая тема':'Тёмная тема');
-    if(themeButton)themeButton.innerHTML=icon(dark?'sun':'moon');
+    nav.syncTheme(app,state.settings.theme === 'dark');
     store.paintCloudStatus();
     return;
   }
@@ -226,7 +235,13 @@ function render(options={}){
     settings:() => features.settingsPage({state,heading,speakingEnabled:speakingConfig.enabled,access:materials.access}),
     study:() => study.studyPage(options),speaking:speakingPage,pairs:pairsPage
   };
-  app.innerHTML=nav.shell((route==='study'?`<p class="study-deck">${esc(deckLabel(deck()))}</p>`:'')+(pages[route]||overview.dashboard)(),store,plannedReviews);
+  let page = (pages[route] || overview.dashboard)();
+  if (route === 'study') {
+    const label = `<p class="study-deck">${esc(deckLabel(deck()))}</p>`;
+    page = typeof page === 'string' ? label + page : {...page,header:label+page.header};
+  }
+  nav.mount(app,page,store,plannedReviews().length);
+  store.paintCloudStatus();
   const answerMic=$('#answer-mic');
   if(answerMic)speech.mountAnswerVoice(answerMic);
   if(route==='settings')speech.updateVoiceSelector();

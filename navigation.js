@@ -28,7 +28,7 @@ export function createNavigation({render,onFavorites,onCloseLookup,authRedirect}
     window.scrollTo({top:0,behavior:'instant'});
   }
 
-  function sidebar(accountUser,plannedReviews){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);const q=plannedReviews().length;
+  function sidebar(accountUser,q){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);
     if (speakingConfig.enabled) nav.push(['speaking','sound','Разговорная практика']);
     return `<aside class="sidebar"><a href="#dashboard" class="brand" aria-label="Lexicon, главная"><span class="brand-mark">${icon('book')}</span>lexicon<span class="brand-dot">.</span></a><div class="sidebar-label">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div><nav aria-label="Главная навигация">${nav.map(([r,i,t])=>`<a href="#${r}" ${r==='pairs'?`aria-label="${t}"`:''} class="nav-item ${r==='speaking'?'speaking-nav':''} ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'active':''}" ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'aria-current="page"':''}>${icon(i)}<span>${r==='pairs'?'<span class="pair-nav-full">Найти пары</span><span class="pair-nav-short" aria-hidden="true">Пары</span>':t}</span>${r==='today'&&q?`<span class="nav-count">${q}</span>`:''}</a>`).join('')}</nav><div class="sidebar-bottom"><a href="#settings" class="nav-item" data-action="deck-settings">${icon('book')}<span>Лексические наборы</span></a><a href="#settings" class="nav-item ${route==='settings'?'active':''}">${icon('settings')}<span>Настройки</span></a><button class="nav-item help-btn" data-action="help">${icon('help')}<span>Как это работает</span></button><div class="local-status"><span></span> ${accountUser?'Прогресс привязан к аккаунту':'Без аккаунта · только этот браузер'}</div></div></aside>`;
   }
@@ -37,10 +37,69 @@ export function createNavigation({render,onFavorites,onCloseLookup,authRedirect}
     const href=accountUser?'#profile':'#auth';
     return `<a href="${href}" class="icon-btn header-profile${accountUser?' is-signed-in':''}" aria-label="${label}" title="${label}"${accountUser&&route==='profile'?' aria-current="page"':''}>${icon('cat','profile-cat')}${accountUser?'<span class="profile-status" aria-hidden="true">'+icon('check')+'</span>':''}</a>`;
   }
-  function shell(body,{user:accountUser,state,status:cloudStatus,storageError},plannedReviews){
-    const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка',pairs:'Найти пары',speaking:'Разговорная практика'};
-    return `${sidebar(accountUser,plannedReviews)}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${plannedReviews().length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile(accountUser)}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
+  const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка',pairs:'Найти пары',speaking:'Разговорная практика'};
+  function shell({user:accountUser,state,status:cloudStatus},count) {
+    return `${sidebar(accountUser,count)}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${count?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile(accountUser)}</div></header><main id="content" tabindex="-1"></main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
   }
+
+  function syncTheme(app,dark) {
+    const button = app.querySelector('.topbar [data-action="theme"]');
+    if (!button) return;
+    theme = dark;
+    button.setAttribute('aria-label',dark?'Светлая тема':'Тёмная тема');
+    button.innerHTML = icon(dark?'sun':'moon');
+  }
+
+  let main, owner, currentRoute, reviewCount, theme, frame;
+  function mount(app,page,store,count) {
+    const {user,storageError,state} = store;
+    const dark = state.settings.theme === 'dark';
+    if (!main?.isConnected || owner !== user?.id) {
+      app.innerHTML = shell(store,count);
+      main = app.querySelector('#content');
+      owner = user?.id;
+      currentRoute = route;
+      reviewCount = count;
+      theme = dark;
+      frame = null;
+    }
+    if (currentRoute !== route) {
+      currentRoute = route;
+      app.querySelector('.breadcrumb > span:last-child').textContent = titles[route] || 'Обзор';
+      const selected = dictionaryRoutes.includes(route) ? 'vocabulary' : route;
+      for (const link of app.querySelectorAll('.sidebar nav a,.topbar a')) {
+        const active = link.hash === '#'+selected;
+        if (link.classList.contains('nav-item')) link.classList.toggle('active',active);
+        if (active) link.setAttribute('aria-current','page');
+        else link.removeAttribute('aria-current');
+      }
+      app.querySelector('.sidebar-bottom a:not([data-action])').classList.toggle('active',route==='settings');
+    }
+    if (reviewCount !== count) {
+      reviewCount = count;
+      const today = app.querySelector('a[href="#today"]');
+      today.querySelector('.nav-count')?.remove();
+      if (count) today.insertAdjacentHTML('beforeend',`<span class="nav-count">${count}</span>`);
+      const bell = app.querySelector('[data-action="notifications"]');
+      bell.querySelector('.notification-dot')?.remove();
+      if (count) bell.insertAdjacentHTML('beforeend','<i class="notification-dot"></i>');
+    }
+    if (dark !== theme) syncTheme(app,dark);
+    theme = dark;
+    const notices = `${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}`;
+    const prefix = notices + (page.header || '');
+    // Preserve the lesson heading and exit button while advancing within a phase.
+    if (page.header && frame?.prefix === prefix && frame.container.isConnected) {
+      frame.container.innerHTML = page.body;
+    } else if (page.header) {
+      main.innerHTML = prefix + '<div class="study-container">' + page.body + '</div>';
+      frame = {prefix,container:main.querySelector('.study-container')};
+    } else {
+      frame = null;
+      main.innerHTML = notices + page;
+    }
+  }
+
   let modalOpener;
   function showModal(title,body,wide=false,opener){
     const root=$('#modal-root');
@@ -97,7 +156,7 @@ export function createNavigation({render,onFavorites,onCloseLookup,authRedirect}
 
   return {
     get route() { return route; },
-    navigate,redirect,replace,shell,showModal,closeModal,
+    navigate,redirect,replace,mount,syncTheme,showModal,closeModal,
     actions:{'deck-settings':deckSettings,close:closeModal,help,notifications:() => {closeModal();navigate('today');}}
   };
 }
