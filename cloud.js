@@ -1,5 +1,5 @@
 import {cloudConfig} from './cloud-config.js';
-import {mergeStates,packState,unpackState,stateSignature} from './sync-state.js?v=1';
+import {mergeStates,packState,unpackState,stateSignature} from './sync-state.js?v=2';
 import {validateBackup} from './core.js?v=63';
 
 export const configured=Boolean(cloudConfig.url&&cloudConfig.publishableKey);

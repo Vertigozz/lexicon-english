@@ -4,16 +4,16 @@ import {lookupWord,searchWord,sourceURL,WIKI_LICENSE} from './wiktionary.js?v=14
 import {Favorites,deckFavoriteEntry} from './favorites.js?v=38';
 import {SharedDecks,installSharedDecks} from './shared-decks.js?v=63';
 import {normalize,normalizeAnswer,isPhraseDeck,uid,localDate,addDays,checkAnswer,shuffle,makeEvent,appendEvent,derive,reviewQueue,nextModule,selectContext,validatePackage,mergePackage,validateBackup,learningTotals} from './core.js?v=63';
-import {openStorage,readState,writeState} from './storage.js?v=1';
+import {openStorage,readState,writeState} from './storage.js?v=2';
 import {starter} from './data/seed.js';
-import {stampState,mergeStates} from './sync-state.js?v=1';
-import {mergeSavedState} from './session-draft.js?v=1';
+import {stampState,mergeStates} from './sync-state.js?v=2';
+import {mergeSavedState} from './session-draft.js?v=2';
 import {setWordKnown,reconcileKnownSession,sessionScores} from './known.js?v=1';
 import {practiceAnswers,rememberPracticeDraft,selectPracticeTask,nextUnansweredTask} from './study-navigation.js?v=40';
-import {CloudSync,configured} from './cloud.js?v=63';
+import {CloudSync,configured} from './cloud.js?v=64';
 import {accountPanel,statusText,cloudTimeText} from './account-panel.js?v=53';
 import {AuthScreen} from './auth-screen.js?v=36';
-import {CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
+import {CATALOG_ID,PHRASE_CATALOG_ID,SPOKEN_CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog,finishPendingCatalogActivation} from './catalog.js?v=64';
 import {copy,contextSources,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=64';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
@@ -268,20 +268,25 @@ const guestKey = 'lexicon-guest-mode';
 const recoveryKey = 'lexicon-recovering-user';
 let guestMode = authSession.read(guestKey) === '1';
 let recoveryUser = authSession.read(recoveryKey);
+let guestReady;
 let authReady = false;
 let authStartupFailed = false;
 const authScreen = new AuthScreen({
   client: () => cloud?.client && !authStartupFailed ? cloud : null,
   emailsEnabled: cloudConfig.emailsConfigured,
   refresh: render,
-  continueAsGuest() {
+  async continueAsGuest() {
+    authScreen.notify('Готовим твоё учебное пространство…');
+    await guestReady;
+    if (accountUser || guestMode && route !== 'auth' && route !== 'profile') return;
+    authScreen.notify('');
     guestMode = true;
     authSession.write(guestKey, '1');
     navigate(route === 'auth' || route === 'profile' ? 'dashboard' : route);
     $('#content')?.focus({preventScroll:true});
     if(route==='study' && !state.session?.feedback) requestAnimationFrame(() => $('#answer')?.focus());
   },
-  toggleTheme() { return actions('theme'); },
+  async toggleTheme() { await guestReady; return actions('theme'); },
   passwordUpdated() {
     recoveryUser = '';
     authSession.write(recoveryKey, '');
@@ -298,11 +303,38 @@ const learnedLabel=()=>phrases()?'Изучено фраз':'Изучено сл�
 const difficultLabel=()=>phrases()?'Сложные фразы':'Сложные слова';
 const today=()=>localDate(state.settings.timeZone);
 let progressCache;
-const progress=()=>{if(!progressCache||progressCache.events!==state.events||progressCache.length!==state.events.length||progressCache.deckId!==state.activeDeckId)progressCache={events:state.events,length:state.events.length,deckId:state.activeDeckId,value:derive(state)};return progressCache.value;};
+function learningPlan() {
+  const active = deck();
+  if (!progressCache || progressCache.deck !== active || progressCache.events !== state.events ||
+      progressCache.length !== state.events.length) {
+    const modules = new Map();
+    for (const word of active.words) {
+      if (!modules.has(word.module)) modules.set(word.module, []);
+      modules.get(word.module).push(word);
+    }
+    for (const words of modules.values()) words.sort((a,b) => a.position - b.position);
+    progressCache = {
+      deck:active, events:state.events, length:state.events.length, modules,
+      value:derive(state), reviews:new Map()
+    };
+  }
+  return progressCache;
+}
+const progress = () => learningPlan().value;
+function plannedModule() {
+  const plan = learningPlan();
+  if (plan.next === undefined) plan.next = nextModule(state);
+  return plan.next;
+}
+function plannedReviews(date = today()) {
+  const {reviews} = learningPlan();
+  if (!reviews.has(date)) reviews.set(date, reviewQueue(state,date));
+  return reviews.get(date);
+}
 const finalAvailable=()=>deck().words.length>=1000&&new Set(deck().words.map(w=>w.module)).size>=100&&deck().words.every(w=>progress().known.has(w.id)||progress().wordProgress[w.id]?.stage===5)&&!Object.keys(progress().difficult).length;
 const courseComplete=()=>finalAvailable()&&progress().sessions.some(e=>e.kind==='final'&&e.success);
 const fmt=(d,long=false)=>d?new Intl.DateTimeFormat('ru',{day:'numeric',month:long?'long':'short',timeZone:'UTC'}).format(new Date(`${d}T12:00:00Z`)):'—';
-const wordsOf=n=>deck().words.filter(w=>w.module===n).sort((a,b)=>a.position-b.position);
+const wordsOf = n => learningPlan().modules.get(n) ?? [];
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3800);}
 function paintCloudStatus(){
   const label=statusText(cloudStatus,accountUser);if($('#save-state'))$('#save-state').textContent=label;
@@ -339,8 +371,11 @@ async function startCloud(){
       const nextScope=user?.id||'guest';
       if (speakingView && speakingAccount !== user?.id) clearSpeaking();
       if(nextScope!==scope){
+        await guestReady;
         if(!await save(false))throw new Error('Сначала сохрани локальные результаты в резервную копию.');
         const next=await readState(nextScope);
+        // Only the original built-in course can be used to unpack cloud references.
+        if(user)await loadCourses(next, true);
         scope=nextScope;state=next||{version:1,activeDeckId:(bundledCatalog||starter).deck.id,decks:[structuredClone(bundledCatalog||starter)],events:[],settings:{timeZone:'Europe/Moscow',reminder:'19:00',theme:'light',sound:true},session:null};
         lastSaved=state.sync?structuredClone(state):null;
         addBundledPhrases();
@@ -366,7 +401,7 @@ async function startCloud(){
       }
       if(cloud?.client)sharedDecks=new SharedDecks(cloud.client);
       cloudStatus.at=null;cloudStatus.checkedAt=null;cloudStatus.error='';
-      const guest=await readState('guest');guestAvailable=Boolean(guest?.events.some(e=>['attempt','session_completed'].includes(e.type))||guest?.session);
+      const guest=user ? await readState('guest') : state;guestAvailable=Boolean(guest?.events.some(e=>['attempt','session_completed'].includes(e.type))||guest?.session);
       closeModal();render();
       if(user)refreshDecks();
     }
@@ -377,6 +412,7 @@ async function startCloud(){
     console.warn('Lexicon: authorization initialization failed');
     paintCloudStatus();
   }
+  if(guestMode)await guestReady;
   authReady=true;
   if(!authStartupFailed&&(emailConfirmed||emailLinkError||recoveryLink)){
     if(!accountUser)route='auth';
@@ -453,8 +489,8 @@ async function cloudAction(action,button){
 }
 function log(type,data){appendEvent(state,makeEvent(state,type,data));}
 function navigate(next){route=next;location.hash=next;render();window.scrollTo({top:0,behavior:'instant'});}
-function stats(){const p=progress(),ms=Object.values(p.modules),q=reviewQueue(state),learned=ms.filter(m=>m.covered).length;return {p,ms,q,learned,...learningTotals(state,p),mastered:ms.filter(m=>m.stage===5).length,hard:Object.values(p.difficult),due:q.filter(m=>m.nextDate===today()).length,overdue:q.filter(m=>m.nextDate<today()).length};}
-function sidebar(){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);const q=reviewQueue(state).length;
+function stats(){const p=progress(),ms=Object.values(p.modules),q=plannedReviews(),learned=ms.filter(m=>m.covered).length;return {p,ms,q,learned,...learningTotals(state,p),mastered:ms.filter(m=>m.stage===5).length,hard:Object.values(p.difficult),due:q.filter(m=>m.nextDate===today()).length,overdue:q.filter(m=>m.nextDate<today()).length};}
+function sidebar(){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);const q=plannedReviews().length;
   if (speakingConfig.enabled) nav.push(['speaking','sound','Разговорная практика']);
   return `<aside class="sidebar"><a href="#dashboard" class="brand" aria-label="Lexicon, главная"><span class="brand-mark">${icon('book')}</span>lexicon<span class="brand-dot">.</span></a><div class="sidebar-label">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div><nav aria-label="Главная навигация">${nav.map(([r,i,t])=>`<a href="#${r}" ${r==='pairs'?`aria-label="${t}"`:''} class="nav-item ${r==='speaking'?'speaking-nav':''} ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'active':''}" ${(route===r||r==='vocabulary'&&dictionaryRoutes.includes(route))?'aria-current="page"':''}>${icon(i)}<span>${r==='pairs'?'<span class="pair-nav-full">Найти пары</span><span class="pair-nav-short" aria-hidden="true">Пары</span>':t}</span>${r==='today'&&q?`<span class="nav-count">${q}</span>`:''}</a>`).join('')}</nav><div class="sidebar-bottom"><a href="#settings" class="nav-item" data-action="deck-settings">${icon('book')}<span>Лексические наборы</span></a><a href="#settings" class="nav-item ${route==='settings'?'active':''}">${icon('settings')}<span>Настройки</span></a><button class="nav-item help-btn" data-action="help">${icon('help')}<span>Как это работает</span></button><div class="local-status"><span></span> ${accountUser?'Прогресс привязан к аккаунту':'Без аккаунта · только этот браузер'}</div></div></aside>`;
 }
@@ -464,11 +500,11 @@ function headerProfile(){
   return `<a href="${href}" class="icon-btn header-profile${accountUser?' is-signed-in':''}" aria-label="${label}" title="${label}"${accountUser&&route==='profile'?' aria-current="page"':''}>${icon('cat','profile-cat')}${accountUser?'<span class="profile-status" aria-hidden="true">'+icon('check')+'</span>':''}</a>`;
 }
 function shell(body){const titles={dashboard:'Обзор',today:'Сегодня',vocabulary:'Словарь',dictionary:'Найти перевод',favorites:'Избранное',roadmap:'Карта',statistics:'Статистика',profile:'Профиль',settings:'Настройки',study:'Тренировка',pairs:'Найти пары',speaking:'Разговорная практика'};
-  return `${sidebar()}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${reviewQueue(state).length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile()}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
+  return `${sidebar()}<div class="workspace"><header class="topbar"><div class="breadcrumb"><span class="breadcrumb-prefix">Моё пространство</span> ${icon('chevron')} <span>${titles[route]||'Обзор'}</span></div><div class="top-actions"><button id="quick-lookup" type="button" class="icon-btn" data-action="quick-lookup" aria-label="Найти перевод" aria-haspopup="dialog" title="Найти перевод">${icon('search')}</button><button class="icon-btn" data-action="theme" aria-label="${state.settings.theme==='dark'?'Светлая':'Тёмная'} тема">${icon(state.settings.theme==='dark'?'sun':'moon')}</button><button class="icon-btn" data-action="notifications" aria-label="Очередь повторений">${icon('bell')}${plannedReviews().length?'<i class="notification-dot"></i>':''}</button><a href="#settings" class="icon-btn" aria-label="Настройки" title="Настройки"${route==='settings'?' aria-current="page"':''}>${icon('settings')}</a>${headerProfile()}</div></header><main id="content" tabindex="-1">${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}${body}</main><footer><span>Lexicon · Пространство для роста</span><span>${icon('check')} <span id="save-state">${esc(statusText(cloudStatus,accountUser))}</span></span></footer></div>`;
 }
 function heading(title,sub,action=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(new Intl.DateTimeFormat('ru',{weekday:'long',day:'numeric',month:'long',timeZone:state.settings.timeZone}).format(new Date()))}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action}</div>`;}
 function progressRing(value,label,sub){return `<div class="progress-ring" role="progressbar" aria-label="${esc(sub)}" aria-valuenow="${Math.round(value)}" aria-valuetext="${esc(label)}" style="--progress:${Math.max(0,Math.min(100,value))*3.6}deg"><div class="ring-center" aria-hidden="true"><strong>${label}</strong><span>${sub}</span></div></div>`;}
-function miniModule(n){const m=progress().modules[n],loaded=wordsOf(n).length===10,status=m?.knownOnly?'Уже известно':m?.stage===5?'Завершён':m?.stage>=0?`R${m.stage+1} · ${fmt(m.nextDate)}`:m?.viewed?'В процессе':loaded?(nextModule(state)===n?'Следующий модуль':'Доступен предпросмотр'):'Ожидает слов';return `<button class="module-mini ${m?.stage>=0||m?.knownOnly?'done':''} ${nextModule(state)===n?'next':''}" data-action="module" data-module="${n}"><span>${String(n).padStart(2,'0')}</span>${m?.stage>=0||m?.knownOnly?icon('check'):nextModule(state)===n?icon('book'):icon('lock')}<small>${status}</small></button>`;}
+function miniModule(n,next){const m=progress().modules[n],loaded=wordsOf(n).length===10,status=m?.knownOnly?'Уже известно':m?.stage===5?'Завершён':m?.stage>=0?`R${m.stage+1} · ${fmt(m.nextDate)}`:m?.viewed?'В процессе':loaded?(next===n?'Следующий модуль':'Доступен предпросмотр'):'Ожидает слов';return `<button class="module-mini ${m?.stage>=0||m?.knownOnly?'done':''} ${next===n?'next':''}" data-action="module" data-module="${n}"><span>${String(n).padStart(2,'0')}</span>${m?.stage>=0||m?.knownOnly?icon('check'):next===n?icon('book'):icon('lock')}<small>${status}</small></button>`;}
 function resumeCard(session){
   const phraseDeck=isPhraseDeck(state.decks.find(d=>d.deck.id===session.deckId));
   const {type,index,total}=studyPosition(session);
@@ -492,7 +528,7 @@ function resumeCard(session){
     <div class="hero-actions">${btn('Продолжить тренировку '+icon('arrow'),'resume','primary')}</div>
   </section>`;
 }
-function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.length?s.learnedWords/deck().words.length*100:0,ready=s.q.length>0,hardDue=s.hard.filter(x=>x.date<=today()).length,next=s.q[0];
+function dashboard(){const s=stats(),n=plannedModule(),ratio=deck().words.length?s.learnedWords/deck().words.length*100:0,ready=s.q.length>0,hardDue=s.hard.filter(x=>x.date<=today()).length,next=s.q[0];
   const pending=state.session&&state.session.phase!=='result',reviewCount=s.q.length+hardDue;
   const primary=reviewCount?['Начать повторение','reviews',`Задач на сегодня: ${formatCount(reviewCount)}.`]:
     n?['Начать тренировку','new',`${day(n)} · новых ${deckUnit()}: ${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length}.`]:null;
@@ -523,7 +559,7 @@ function dashboard(){const s=stats(),n=nextModule(state),ratio=deck().words.leng
     </div>
   </div>
   <div class="section-title"><h2>Твой следующий шаг</h2><a href="#today">Весь план ${icon('arrow')}</a></div><div class="next-grid"><section class="neo task-card"><div class="task-top"><span class="tile-icon lavender">${icon('repeat')}</span>${badge(ready?(s.overdue?'Есть просроченные':'Время вспомнить'):'Всё по плану',ready?'warning':'success')}</div><h3>Повторить и закрепить</h3><p>${ready?`${day(next.module)} · R${next.stage+1}<br>${next.count} ${deckUnit()}, новые контексты.`:'Пока нет обязательных повторений.<br>После изучения они появятся здесь.'}</p><div class="task-footer"><span>${icon('clock')} ${ready?'~ 10 минут':'Интервалы 1 → 2 → 4 → 7 → 16'}</span>${ready||hardDue?'<a href="#today">К очереди</a>':''}</div></section><section class="neo task-card"><div class="task-top"><span class="tile-icon peach">${icon('spark')}</span>${badge(n?day(n):(phrases()?'Все фразы изучены':'Все слова изучены'),'muted')}</div><h3>${n?(phrases()?'Фразы для изучения':'Слова для изучения'):'Продолжай повторять'}</h3><p>${n?`${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).slice(0,3).map(w=>esc(w.word)).join(' · ')}…<br>${ready?'Сначала закрепим предыдущие слова.':'Небольшой шаг к большому словарю.'}`:'Первичное изучение завершено.<br>Теперь слова проходят цикл SRS.'}</p><div class="task-footer"><span>${icon('book')} ${n?'Новый модуль':'Долговременная память'}</span>${n&&!ready&&!hardDue&&!pending?'<a href="#today">Открыть план</a>':''}</div></section></div>
-  <section class="neo roadmap-preview"><div class="panel-title"><div><h2>Путь к ${deck().words.length} ${phrases()?'фразам':'словам'}</h2><p>Один модуль. Десять ${deckUnit()}. Ещё немного уверенности.</p></div><a class="text-link" href="#roadmap">Вся карта ${icon('arrow')}</a></div><div class="mini-modules">${Array.from({length:10},(_,i)=>miniModule(i+1)).join('')}</div><div class="roadmap-caption"><span><i class="dot blue-dot"></i> Следующий модуль</span><span><i class="dot"></i> Впереди</span><span class="caption-right">${s.learned} / ${new Set(deck().words.map(w=>w.module)).size} модулей</span></div></section>
+  <section class="neo roadmap-preview"><div class="panel-title"><div><h2>Путь к ${deck().words.length} ${phrases()?'фразам':'словам'}</h2><p>Один модуль. Десять ${deckUnit()}. Ещё немного уверенности.</p></div><a class="text-link" href="#roadmap">Вся карта ${icon('arrow')}</a></div><div class="mini-modules">${Array.from({length:10},(_,i)=>miniModule(i+1,n)).join('')}</div><div class="roadmap-caption"><span><i class="dot blue-dot"></i> Следующий модуль</span><span><i class="dot"></i> Впереди</span><span class="caption-right">${s.learned} / ${new Set(deck().words.map(w=>w.module)).size} модулей</span></div></section>
   </div>
   <div class="starter-note">${icon('info')} ${copy.courseNote(deck())} ${btn(deck().deck.id===CATALOG_ID?copy.about:copy.format,deck().deck.id===CATALOG_ID?'sources':'schema','text-btn')}</div></div>
   <aside class="dashboard-aside">${dashboardUpcoming()}${dashboardDifficult(s.hard,hardDue)}</aside></div>`;
@@ -535,7 +571,7 @@ function dashboardEmpty(symbol,title,description){
   </div>`;
 }
 function dashboardUpcoming(){
-  const upcoming=reviewQueue(state,'9999-12-31').slice(0,3);
+  const upcoming=plannedReviews('9999-12-31').slice(0,3);
   return `<section class="neo upcoming${upcoming.length?'':' dashboard-panel-empty'}">
     <div class="panel-title"><h2>Ближайшие повторения</h2>${upcoming.length?icon('clock'):''}</div>
     ${upcoming.length?`${upcoming.map(m=>{
@@ -564,13 +600,13 @@ function dashboardDifficult(difficult,due){
     ${visible.length?btn(`Повторить ${due?'('+due+')':''} ${icon('arrow')}`,'difficult','subtle full'):''}
   </section>`;
 }
-function todayPage(){const s=stats(),hard=s.hard.filter(h=>h.date<=today()),n=nextModule(state);return `${heading('План на сегодня','Сначала закрепляем знакомое, затем открываем новое.',s.q.length||hard.length?btn(icon('repeat')+' Только повторения','reviews','subtle'):'')}<div class="today-summary"><div class="neo summary-number"><strong>${s.overdue}</strong><span>просрочено</span></div><div class="neo summary-number"><strong>${s.due}</strong><span>повторить сегодня</span></div><div class="neo summary-number"><strong>${hard.length}</strong><span>сложных ${deckUnit()}</span></div></div><section class="neo queue-panel"><div class="panel-title"><h2>Твоя очередь</h2>${badge(s.q.length+hard.length+' задач')}</div>${s.q.map(m=>`<div class="queue-row"><span class="tile-icon lavender">${icon('repeat')}</span><div class="queue-copy"><h3>${day(m.module)} <span>Повторение R${m.stage+1}</span></h3><p>${m.count} ${deckUnit()} · Active Recall + Fill in the Gaps</p></div><div class="queue-date">${badge(m.nextDate<today()?'Просрочено':'Сегодня',m.nextDate<today()?'danger':'warning')}<small>${fmt(m.nextDate,true)}</small></div>${btn('Повторить '+icon('arrow'),'review','primary small',`data-module="${m.module}" data-stage="${m.stage}"`)}</div>`).join('')}${hard.length?`<div class="queue-row"><span class="tile-icon peach">${icon('flag')}</span><div class="queue-copy"><h3>Точечная практика</h3><p>${hard.length} сложных ${deckUnit()} · дополнительная проверка</p></div>${btn('Закрепить','difficult','small')}</div>`:''}${!s.q.length&&!hard.length?`<div class="empty-state">${icon('check')}<h3>Все обязательные повторения выполнены</h3><p>Можно познакомиться с новыми словами или отдохнуть.</p></div>`:''}${n?`<div class="queue-row new-row"><span class="tile-icon blue">${icon('book')}</span><div class="queue-copy"><h3>${day(n)} <span>Новые слова</span></h3><p>${s.q.length||hard.length?'Откроется после обязательных повторений':(wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length+' слов · в своём темпе')}</p></div>${s.q.length||hard.length?'':btn('Начать '+icon('arrow'),'new','primary')}</div>`:''}</section><div class="notice">${icon('info')} Пропуск не обнуляет прогресс. Следующий срок отсчитывается от дня, в который ты закончишь повторение.</div>`;}
+function todayPage(){const s=stats(),hard=s.hard.filter(h=>h.date<=today()),n=plannedModule();return `${heading('План на сегодня','Сначала закрепляем знакомое, затем открываем новое.',s.q.length||hard.length?btn(icon('repeat')+' Только повторения','reviews','subtle'):'')}<div class="today-summary"><div class="neo summary-number"><strong>${s.overdue}</strong><span>просрочено</span></div><div class="neo summary-number"><strong>${s.due}</strong><span>повторить сегодня</span></div><div class="neo summary-number"><strong>${hard.length}</strong><span>сложных ${deckUnit()}</span></div></div><section class="neo queue-panel"><div class="panel-title"><h2>Твоя очередь</h2>${badge(s.q.length+hard.length+' задач')}</div>${s.q.map(m=>`<div class="queue-row"><span class="tile-icon lavender">${icon('repeat')}</span><div class="queue-copy"><h3>${day(m.module)} <span>Повторение R${m.stage+1}</span></h3><p>${m.count} ${deckUnit()} · Active Recall + Fill in the Gaps</p></div><div class="queue-date">${badge(m.nextDate<today()?'Просрочено':'Сегодня',m.nextDate<today()?'danger':'warning')}<small>${fmt(m.nextDate,true)}</small></div>${btn('Повторить '+icon('arrow'),'review','primary small',`data-module="${m.module}" data-stage="${m.stage}"`)}</div>`).join('')}${hard.length?`<div class="queue-row"><span class="tile-icon peach">${icon('flag')}</span><div class="queue-copy"><h3>Точечная практика</h3><p>${hard.length} сложных ${deckUnit()} · дополнительная проверка</p></div>${btn('Закрепить','difficult','small')}</div>`:''}${!s.q.length&&!hard.length?`<div class="empty-state">${icon('check')}<h3>Все обязательные повторения выполнены</h3><p>Можно познакомиться с новыми словами или отдохнуть.</p></div>`:''}${n?`<div class="queue-row new-row"><span class="tile-icon blue">${icon('book')}</span><div class="queue-copy"><h3>${day(n)} <span>Новые слова</span></h3><p>${s.q.length||hard.length?'Откроется после обязательных повторений':(wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length+' слов · в своём темпе')}</p></div>${s.q.length||hard.length?'':btn('Начать '+icon('arrow'),'new','primary')}</div>`:''}</section><div class="notice">${icon('info')} Пропуск не обнуляет прогресс. Следующий срок отсчитывается от дня, в который ты закончишь повторение.</div>`;}
 function vocabularyPage(){return `${heading('Твой словарь',phrases()?'Фразы, к которым всегда можно вернуться.':'Слова, к которым всегда можно вернуться.',sharedDecks?.admin?btn(icon('upload')+' Загрузить колоду','import','subtle'):'')}${dictionaryNavigation()}<section class="neo vocabulary-panel"><div class="vocabulary-toolbar"><label class="search-field">${icon('search')}<input id="word-search" type="search" placeholder="${phrases()?'Фраза или перевод…':'Слово или перевод…'}" value="${esc(filters.search)}" aria-label="Поиск по колоде"></label>${btn('Очистить поиск','clear-search','text-btn')}<select id="module-filter" class="neo-select" aria-label="Фильтр по модулю"><option value="">Все модули</option>${[...new Set(deck().words.map(w=>w.module))].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${String(n)===filters.module?'selected':''}>${day(n)}</option>`).join('')}</select><select id="status-filter" class="neo-select" aria-label="Статус изучения">${[['all',phrases()?'Все фразы':'Все слова'],['new','Не изучены'],['learned','Изучены'],['known','Уже знаю'],['hard','С ошибками']].map(([v,t])=>`<option value="${v}" ${v===filters.status?'selected':''}>${t}</option>`).join('')}</select></div><div class="table-head"><span>${phrases()?'ФРАЗА':'СЛОВО'}</span><span>ПЕРЕВОД</span><span>МОДУЛЬ</span><span>СТАТУС</span></div><div id="word-list">${wordList()}</div></section>`;}
 function wordList(){const p=progress(),term=normalize(filters.search),errorIds=new Set(state.events.filter(e=>e.deckId===state.activeDeckId&&e.type==='attempt'&&!e.correct).map(e=>e.wordId));
   const words=deck().words.filter(w=>(!term||normalize(w.word+' '+w.translations.join(' ')).includes(term))&&(!filters.module||String(w.module)===filters.module)&&(filters.status==='all'||filters.status==='new'&&!p.known.has(w.id)&&p.wordProgress[w.id].stage<0||filters.status==='learned'&&(p.known.has(w.id)||p.wordProgress[w.id].stage>=0)||filters.status==='known'&&p.known.has(w.id)||filters.status==='hard'&&!p.known.has(w.id)&&errorIds.has(w.id)));
   return `<div class="list-count">Найдено ${words.length} из ${deck().words.length} ${deckUnit()}${words.length>150?' · показаны первые 150, уточни поиск':''}</div>${words.slice(0,150).map(w=>`<button class="word-row" data-action="word" data-id="${esc(w.id)}"><span><strong>${esc(w.word)}</strong><small>${esc(w.ipa)}</small></span><span>${esc(w.translations.join('; '))}</span><span class="word-module">${day(w.module)}</span><span>${badge(p.known.has(w.id)?'Уже знаю':p.difficult[w.id]?'Требует внимания':p.wordProgress[w.id].stage===5?'Цикл завершён':p.wordProgress[w.id].stage>=0?'На повторении':'Новое',p.known.has(w.id)||p.wordProgress[w.id].stage>=0?'success':p.difficult[w.id]?'warning':'muted')}</span></button>`).join('')||'<div class="empty-state"><h3>Таких слов пока нет</h3><p>Попробуй другой запрос или измени фильтры.</p><button class="btn subtle" data-action="reset-filters">Сбросить фильтры</button></div>'}`;
 }
-function roadmapPage(){const s=stats(),count=Math.max(1,...deck().words.map(w=>w.module));return `${heading('Маленькие шаги. Большой путь.','Номер модуля — твой шаг, а не дата в календаре.',badge(s.learned+' / '+count+' модулей','muted'))}<section class="neo roadmap-explainer"><span class="tile-icon lavender">${icon('map')}</span><div><h2>Знание остаётся с повторением</h2><p>R — от английского repeat, «повторять». R1–R5 обозначают первое, второе и последующие повторения.</p><p>Изучение → R1 через 1 день → R2 через 2 дня → R3 через 4 дня → R4 через 7 дней → R5 через 16 дней. Каждый интервал отсчитывается от предыдущего успешно пройденного этапа.</p></div></section><div class="roadmap-groups">${Array.from({length:Math.ceil(count/10)},(_,g)=>`<section><div class="section-title"><h2>Глава ${String(g+1).padStart(2,'0')}</h2><span>Модули ${g*10+1}–${Math.min(g*10+10,count)}</span></div><div class="roadmap-grid">${Array.from({length:Math.min(10,count-g*10)},(_,i)=>{const n=g*10+i+1,m=s.p.modules[n],words=wordsOf(n),next=nextModule(state)===n;return `<button class="neo module-card ${next?'current':''}" data-action="module" data-module="${n}"><div><strong>${day(n)}</strong>${icon(m?.knownOnly||m?.stage===5?'check':m?.stage>=0?'repeat':next?'book':'lock')}</div><span>${m?.knownOnly?'Все слова уже известны':m?.stage===5?'Цикл завершён':m?.stage>=0?(m.nextDate<today()?'Просрочено · ':m.nextDate===today()?'Сегодня · ':'Запланировано · ')+'R'+(m.stage+1):m?.viewed?'Материал просмотрен':words.length===10?(next?'Следующий модуль':'Доступен предпросмотр'):'Ожидает импорта'}</span><div class="module-dots" aria-label="${m?.stage>=0?'Пройдено этапов: '+(m.stage+1):'Не начат'}">${Array.from({length:6},(_,j)=>`<i class="${j<=(m?.stage??-1)?'filled':''}"></i>`).join('')}</div><small>${m?.knownOnly?'Без упражнений и SRS':m?.nextDate?'Следующее: '+fmt(m.nextDate):words.length+' / 10 слов'}</small></button>`;}).join('')}</div></section>`).join('')}</div>`;}
+function roadmapPage(){const s=stats(),nextNumber=plannedModule(),count=Math.max(1,...deck().words.map(w=>w.module));return `${heading('Маленькие шаги. Большой путь.','Номер модуля — твой шаг, а не дата в календаре.',badge(s.learned+' / '+count+' модулей','muted'))}<section class="neo roadmap-explainer"><span class="tile-icon lavender">${icon('map')}</span><div><h2>Знание остаётся с повторением</h2><p>R — от английского repeat, «повторять». R1–R5 обозначают первое, второе и последующие повторения.</p><p>Изучение → R1 через 1 день → R2 через 2 дня → R3 через 4 дня → R4 через 7 дней → R5 через 16 дней. Каждый интервал отсчитывается от предыдущего успешно пройденного этапа.</p></div></section><div class="roadmap-groups">${Array.from({length:Math.ceil(count/10)},(_,g)=>`<section><div class="section-title"><h2>Глава ${String(g+1).padStart(2,'0')}</h2><span>Модули ${g*10+1}–${Math.min(g*10+10,count)}</span></div><div class="roadmap-grid">${Array.from({length:Math.min(10,count-g*10)},(_,i)=>{const n=g*10+i+1,m=s.p.modules[n],words=wordsOf(n),next=nextNumber===n;return `<button class="neo module-card ${next?'current':''}" data-action="module" data-module="${n}"><div><strong>${day(n)}</strong>${icon(m?.knownOnly||m?.stage===5?'check':m?.stage>=0?'repeat':next?'book':'lock')}</div><span>${m?.knownOnly?'Все слова уже известны':m?.stage===5?'Цикл завершён':m?.stage>=0?(m.nextDate<today()?'Просрочено · ':m.nextDate===today()?'Сегодня · ':'Запланировано · ')+'R'+(m.stage+1):m?.viewed?'Материал просмотрен':words.length===10?(next?'Следующий модуль':'Доступен предпросмотр'):'Ожидает импорта'}</span><div class="module-dots" aria-label="${m?.stage>=0?'Пройдено этапов: '+(m.stage+1):'Не начат'}">${Array.from({length:6},(_,j)=>`<i class="${j<=(m?.stage??-1)?'filled':''}"></i>`).join('')}</div><small>${m?.knownOnly?'Без упражнений и SRS':m?.nextDate?'Следующее: '+fmt(m.nextDate):words.length+' / 10 слов'}</small></button>`;}).join('')}</div></section>`).join('')}</div>`;}
 function accuracyMetric(label,type,attempts){
   const answers=attempts.filter(e=>e.exerciseType===type),total=answers.length;
   const correct=answers.filter(e=>e.correct).length;
@@ -697,7 +733,7 @@ function newModuleWords(module,learning=progress()){
   return wordsOf(module).filter(word=>!learning.known.has(word.id)&&learning.wordProgress[word.id].stage<0);
 }
 function showWord(id){const w=deck().words.find(w=>w.id===id);if(!w)return;const isKnown=progress().known.has(id);const mistakes=state.events.filter(e=>e.deckId===state.activeDeckId&&e.type==='attempt'&&e.wordId===id&&!e.correct);showModal(`${day(w.module)} · Словарь`,`<div class="word-detail"><div class="word-head"><h3 lang="en">${esc(w.word)}</h3>${speechButton(w.word,{id:w.id})}</div><div class="ipa">${esc(w.ipa)}</div><p class="word-translation">${esc(w.translations.join('; '))}</p><div class="word-examples">${w.examples.map(e=>`<div><p lang="en">${esc(e.en)}</p>${e.ru?`<span>${esc(e.ru)}</span>`:''}</div>`).join('')}</div>${w.collocations?.length?`<h4>Полезные сочетания</h4><div class="tags">${w.collocations.map(c=>badge(esc(c),'muted')).join('')}</div>`:''}${contextSources(w,{phrases:phrases()})}<div class="known-word-action">${badge(isKnown?'Уже знаю · без SRS':'Можно исключить из SRS',isKnown?'success':'muted')}${btn(isKnown?'Вернуть в обучение':'Уже знаю',isKnown?'relearn-word':'known-word',isKnown?'subtle':'primary',`data-id="${esc(w.id)}"`)}<small>${isKnown?'Вернётся в первичное изучение, остальные слова сохранят свой этап.':'Засчитывается в изученное, без упражнений и интервальных повторений.'}</small></div><h4>История ошибок</h4>${mistakes.length?mistakes.slice(-5).reverse().map(e=>`<div class="mistake-item"><span>${fmt(e.date)} · ${e.exerciseType==='recall'?'Active Recall':'Fill in the Gaps'}</span><s>${esc(e.answer||'Без ответа')}</s></div>`).join(''):'<p class="muted">Ошибок пока нет.</p>'}</div>`);}
-function showModule(n){const m=progress().modules[n],words=wordsOf(n),q=reviewQueue(state),hard=Object.values(progress().difficult).some(h=>h.date<=today()),next=nextModule(state);showModal(day(n),`<div class="module-detail"><div class="tags">${badge(m?.knownOnly?'Все слова уже известны':m?.stage===5?'Цикл SRS завершён':m?.stage>=0?'Следующий этап R'+(m.stage+1):m?.viewed?'Материал просмотрен':'Не начат',m?.stage>=0?'success':'muted')}${badge(words.length+' слов · уже знаю: '+(m?.knownCount||0),'muted')}</div><div class="module-word-list">${words.map(w=>`<button data-action="word" data-id="${esc(w.id)}"><strong>${esc(w.word)}</strong><span>${esc(w.translations[0])}</span></button>`).join('')||'<p>Слова для этого модуля ещё не загружены. Добавь JSON-пакет с соответствующим номером модуля.</p>'}</div>${words.length===10&&!m?.knownOnly&&m?.stage!==5&&!q.some(x=>x.module===n)&&(n!==next||q.length||hard)?`<p class="muted">${n!==next?'Этот модуль можно просмотреть. Начни со следующего модуля в плане.':'Сначала заверши обязательные повторения.'}</p>`:''}<dl class="module-meta"><div><dt>Первичное изучение D₀</dt><dd>${fmt(m?.d0,true)}</dd></div><div><dt>Последний первичный тест</dt><dd>${m?.initialScores?m.initialScores.recall+'/'+m.initialCount+' · '+m.initialScores.gaps+'/'+m.initialCount:'—'}</dd></div><div><dt>Последний этап SRS</dt><dd>${m?.stage>0?'R'+m.stage:'—'}</dd></div><div><dt>Следующее повторение</dt><dd>${fmt(m?.nextDate,true)}</dd></div></dl><h4>История попыток</h4>${m?.attempts.length?m.attempts.map(e=>`<div class="attempt-row"><span>${fmt(e.date)} · ${e.stage?'R'+e.stage:'Изучение'}</span><span>${e.scores.recall}/${e.count||10} · ${e.scores.gaps}/${e.count||10}</span>${badge(e.success?'Пройдено':'Повторить',e.success?'success':'warning')}</div>`).join(''):'<p class="muted">Тестирование ещё не проводилось.</p>'}<div class="button-row">${words.length!==10?btn(icon('upload')+' Импорт слов','import','primary'):m?.stage>=0?(q.some(x=>x.module===n)?btn('Повторить '+icon('arrow'),'review','primary',`data-module="${n}"`):btn('Посмотреть слова','preview','subtle',`data-module="${n}"`)):btn((n===next&&!q.length&&!hard?'Изучать':'Посмотреть слова')+' '+icon('arrow'),'preview','primary',`data-module="${n}"`)}</div></div>`,true);}
+function showModule(n){const m=progress().modules[n],words=wordsOf(n),q=plannedReviews(),hard=Object.values(progress().difficult).some(h=>h.date<=today()),next=plannedModule();showModal(day(n),`<div class="module-detail"><div class="tags">${badge(m?.knownOnly?'Все слова уже известны':m?.stage===5?'Цикл SRS завершён':m?.stage>=0?'Следующий этап R'+(m.stage+1):m?.viewed?'Материал просмотрен':'Не начат',m?.stage>=0?'success':'muted')}${badge(words.length+' слов · уже знаю: '+(m?.knownCount||0),'muted')}</div><div class="module-word-list">${words.map(w=>`<button data-action="word" data-id="${esc(w.id)}"><strong>${esc(w.word)}</strong><span>${esc(w.translations[0])}</span></button>`).join('')||'<p>Слова для этого модуля ещё не загружены. Добавь JSON-пакет с соответствующим номером модуля.</p>'}</div>${words.length===10&&!m?.knownOnly&&m?.stage!==5&&!q.some(x=>x.module===n)&&(n!==next||q.length||hard)?`<p class="muted">${n!==next?'Этот модуль можно просмотреть. Начни со следующего модуля в плане.':'Сначала заверши обязательные повторения.'}</p>`:''}<dl class="module-meta"><div><dt>Первичное изучение D₀</dt><dd>${fmt(m?.d0,true)}</dd></div><div><dt>Последний первичный тест</dt><dd>${m?.initialScores?m.initialScores.recall+'/'+m.initialCount+' · '+m.initialScores.gaps+'/'+m.initialCount:'—'}</dd></div><div><dt>Последний этап SRS</dt><dd>${m?.stage>0?'R'+m.stage:'—'}</dd></div><div><dt>Следующее повторение</dt><dd>${fmt(m?.nextDate,true)}</dd></div></dl><h4>История попыток</h4>${m?.attempts.length?m.attempts.map(e=>`<div class="attempt-row"><span>${fmt(e.date)} · ${e.stage?'R'+e.stage:'Изучение'}</span><span>${e.scores.recall}/${e.count||10} · ${e.scores.gaps}/${e.count||10}</span>${badge(e.success?'Пройдено':'Повторить',e.success?'success':'warning')}</div>`).join(''):'<p class="muted">Тестирование ещё не проводилось.</p>'}<div class="button-row">${words.length!==10?btn(icon('upload')+' Импорт слов','import','primary'):m?.stage>=0?(q.some(x=>x.module===n)?btn('Повторить '+icon('arrow'),'review','primary',`data-module="${n}"`):btn('Посмотреть слова','preview','subtle',`data-module="${n}"`)):btn((n===next&&!q.length&&!hard?'Изучать':'Посмотреть слова')+' '+icon('arrow'),'preview','primary',`data-module="${n}"`)}</div></div>`,true);}
 function showImport(){if(!sharedDecks?.admin)return toast('Загружать колоды может только администратор. Войди в свой аккаунт.');pendingImport=null;showModal('Загрузить учебную колоду',`<p class="modal-intro">Загрузи слова или фразы из JSON. Карточки с теми же ID обновятся с сохранением результатов.</p><label class="dropzone" for="import-file"><span class="tile-icon lavender">${icon('upload')}</span><strong>Выбери JSON-файл</strong><span>До 30 МБ · до 10 000 карточек</span><input id="import-file" type="file" accept=".json,application/json"></label><div id="import-report"></div><div class="import-help">${btn('Скачать пример пакета','sample','text-btn')}${btn('Схема JSON','schema','text-btn')}${btn('Инструкция по импорту','import-instructions','text-btn')}</div>`,true);}
 function showSchema(){showModal('Схема JSON',`<p>Формат: UTF-8 JSON, <code>schemaVersion: 1</code>. Каждая карточка имеет постоянный ID, модуль и позицию 1–10, IPA, переводы, два примера и банк контекстов.</p><p>Для фраз укажи <code>deck.kind: "phrases"</code> и запиши выражение целиком в <code>word</code>. Варианты для Active Recall задаются в <code>word.acceptedAnswers</code>. Каждый контекст задаёт свою форму в <code>clozeItems[].acceptedAnswers</code>.</p><pre class="code-sample">${esc(JSON.stringify({schemaVersion:1,deck:{id:'my-english',title:'Мой английский',sourceLanguage:'ru',targetLanguage:'en',version:1},words:[{id:'word-001',module:1,position:1,word:'maintain',ipa:'/meɪnˈteɪn/',translations:['поддерживать'],examples:[{en:'We maintain high standards.'},{en:'I maintain a regular routine.'}],clozeItems:[{id:'word-001-c01',en:'We {{gap}} a high level of service.',ru:'Мы поддерживаем высокий уровень обслуживания.',acceptedAnswers:['maintain']}]}]},null,2))}</pre><p>Для целого цикла нужны минимум 6 разных контекстов. В модуле должно быть ровно 10 карточек. Неполные модули сохраняются как черновики; нехватка контекстов отмечается отдельно.</p><p>Приложение проверяет структуру, ID и пропуски. Смысловую точность переводов и однозначность предложений проверяй при подготовке материалов.</p><div class="button-row">${btn('Скачать полный пример (20 слов)','sample','primary')}${btn('Скачать JSON Schema','download-schema','subtle')}</div>`,true);}
 async function readJSON(file){if(!file)throw new Error('Выбери файл.');if(file.size>30*1024*1024)throw new Error('Размер файла превышает 30 МБ.');try{return JSON.parse(await file.text());}catch{throw new Error('Не удалось прочитать JSON. Проверь скобки, запятые и кодировку UTF-8.');}}
@@ -727,18 +763,18 @@ function markdown(){const p=progress();const rows=Object.values(p.modules).sort(
 
 function hasPendingSession(){if(state.session&&state.session.phase!=='result'){closeModal();showModal('У тебя есть незавершённое занятие','<p>Все ответы сохранены. Продолжи его перед началом новой тренировки.</p>'+btn('Продолжить занятие '+icon('arrow'),'resume','primary full'));return true;}return false;}
 function requiredHard(){return Object.values(progress().difficult).filter(h=>h.date<=today());}
-async function train(onlyReviews=false){if(hasPendingSession())return;const q=reviewQueue(state);if(q.length)return startSession(q[0].module,'review');if(requiredHard().length)return startSession(null,'difficult');if(onlyReviews){navigate('today');toast('Обязательных повторений на сегодня нет.');return;}return startNew();}
-async function startNew(){if(hasPendingSession())return;if(reviewQueue(state).length||requiredHard().length){navigate('today');toast('Сначала заверши обязательные повторения.');return;}const n=nextModule(state);if(!n){navigate('roadmap');toast('Все загруженные модули изучены. Добавь новый пакет слов.');return;}await startSession(n,'initial');}
-async function previewStudy(n){closeModal();const words=wordsOf(n);if(words.length!==10)return showImport();const body=`<div class="preview-word-grid">${words.map(w=>`<button data-action="word" data-id="${esc(w.id)}"><strong>${esc(w.word)}</strong><span>${esc(w.translations[0])}</span></button>`).join('')}</div>${nextModule(state)===n?btn('Перейти к изучению '+icon('arrow'),'new','primary full'):''}`;log('module_viewed',{module:n});await save();showModal(day(n)+' · 10 слов',body,true);}
+async function train(onlyReviews=false){if(hasPendingSession())return;const q=plannedReviews();if(q.length)return startSession(q[0].module,'review');if(requiredHard().length)return startSession(null,'difficult');if(onlyReviews){navigate('today');toast('Обязательных повторений на сегодня нет.');return;}return startNew();}
+async function startNew(){if(hasPendingSession())return;if(plannedReviews().length||requiredHard().length){navigate('today');toast('Сначала заверши обязательные повторения.');return;}const n=plannedModule();if(!n){navigate('roadmap');toast('Все загруженные модули изучены. Добавь новый пакет слов.');return;}await startSession(n,'initial');}
+async function previewStudy(n){closeModal();const words=wordsOf(n);if(words.length!==10)return showImport();const body=`<div class="preview-word-grid">${words.map(w=>`<button data-action="word" data-id="${esc(w.id)}"><strong>${esc(w.word)}</strong><span>${esc(w.translations[0])}</span></button>`).join('')}</div>${plannedModule()===n?btn('Перейти к изучению '+icon('arrow'),'new','primary full'):''}`;log('module_viewed',{module:n});await save();showModal(day(n)+' · 10 слов',body,true);}
 async function startSession(n,kind,previousStage){if(hasPendingSession())return;closeModal();const p=progress();let words,stage=0;
   if(kind==='difficult'){const ids=requiredHard().map(h=>h.wordId);words=shuffle(deck().words.filter(w=>ids.includes(w.id)&&!p.known.has(w.id)));}
   else {
     const all=wordsOf(n);if(all.length!==10){toast('Сначала загрузи полный модуль из 10 слов.');return showImport();}
     if(kind==='review'){
-      const group=reviewQueue(state).find(m=>m.module===n&&(previousStage===undefined||m.stage===previousStage));if(!group){toast('Срок этого повторения ещё не наступил.');return;}
+      const group=plannedReviews().find(m=>m.module===n&&(previousStage===undefined||m.stage===previousStage));if(!group){toast('Срок этого повторения ещё не наступил.');return;}
       words=all.filter(w=>group.wordIds.includes(w.id));stage=group.stage+1;
     }else {
-      if(reviewQueue(state).length||requiredHard().length){navigate('today');toast('Сначала заверши обязательные повторения.');return;}
+      if(plannedReviews().length||requiredHard().length){navigate('today');toast('Сначала заверши обязательные повторения.');return;}
       words=newModuleWords(n,p);
     }
   }
@@ -1170,14 +1206,15 @@ function render(options={}){
   if(!authReady)return;
   answerVoiceTarget=null;
   answerVoice.cancel({silent:true});
-  if(route!=='study'||state.session?.phase!=='study')revealedStudyCard=null;
-  applyTheme(state.settings.theme);
+  if(route!=='study'||state?.session?.phase!=='study')revealedStudyCard=null;
+  const theme=state?.settings.theme || document.documentElement.dataset.theme || 'light';
+  applyTheme(theme);
   const app=$('#app');
   const recovering=Boolean(accountUser && recoveryUser===accountUser.id);
   if(recovering || (!accountUser && (!guestMode || route==='auth' || route==='profile'))){
     if(speakingView)clearSpeaking();
     app.dataset.route='auth';
-    authScreen.mount(app,state.settings.theme==='dark',{ready:Boolean(cloud?.client)&&!authStartupFailed,unavailable:authStartupFailed||!configured,recovery:recovering});
+    authScreen.mount(app,theme==='dark',{ready:Boolean(cloud?.client)&&!authStartupFailed,unavailable:authStartupFailed||!configured,recovery:recovering});
     return;
   }
   if(route==='speaking'&&speakingView&&speakingAccount===accountUser?.id){
@@ -1454,7 +1491,7 @@ window.addEventListener('hashchange',()=>{
 });
 window.addEventListener('pagehide',()=>answerVoice.cancel());
 window.addEventListener('online',()=>{render();cloud?.sync();});window.addEventListener('offline',()=>{if(accountUser)cloudStatus.mode='offline';render();});
-async function refreshLocal(){if(!state)return;const activeScope=scope;const saved=await readState(activeScope);if(saved&&activeScope===scope){const before=JSON.stringify(state.session);applySaved(saved);if(route!=='study'||before!==JSON.stringify(state.session))render();}cloud?.sync();}
+async function refreshLocal(){if(!guestReady)return;await guestReady;if(!state)return;const activeScope=scope;const saved=await readState(activeScope);if(saved&&activeScope===scope){const before=JSON.stringify(state.session);applySaved(saved);if(route!=='study'||before!==JSON.stringify(state.session))render();}cloud?.sync();}
 window.addEventListener('storage',e=>{if(e.key==='lexicon-storage-changed'){try{if(JSON.parse(e.newValue)?.scope===scope)refreshLocal().catch(console.warn);}catch{}}});
 document.addEventListener('visibilitychange',()=>{if(!state)return;if(document.hidden){if(saveTimer)save();}else refreshLocal().catch(console.warn);});
 function addBundledPhrases(){
@@ -1465,33 +1502,70 @@ function addBundledPhrases(){
   }
   catch(error){console.warn(error.message);return false;}
 }
-async function init(){const idb=await openStorage();try{state=await readState();}catch{storageError='Не удалось открыть сохранённые данные. Перезагрузи страницу; данные не перезаписаны.';$('#app').innerHTML=`<div class="boot">Не удалось открыть базу данных<span>Перезагрузи страницу. Существующие данные не перезаписаны.</span></div>`;return;}
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
-  const fetchCourse=async url=>{
-    const response=await fetch(url,{signal:controller.signal});
-    if(!response.ok)throw new Error('HTTP '+response.status);
-    return response.json();
+// Keep in step with the bundled course. Imported edits must never become the cloud reference.
+const courseRevision = '2026-11-05.1';
+
+async function loadCourses(saved, needReference = false) {
+  const has = id => saved?.decks.some(item => item.deck.id === id);
+  const current = saved?.decks.find(item => item.deck.id === CATALOG_ID);
+  const fetchCourse = async url => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(url, {signal: controller.signal});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
   };
-  const [wordsCourse,phraseCourse,spokenCourse]=await Promise.allSettled([fetchCourse(CATALOG_URL),fetchCourse(PHRASE_CATALOG_URL),fetchCourse(SPOKEN_CATALOG_URL)]);
-  clearTimeout(timeout);
-  let installed=false;
-  try{
-    if(wordsCourse.status==='rejected')throw wordsCourse.reason;
-    const result=installCatalog(state,wordsCourse.value);
-    bundledCatalog=wordsCourse.value;state=result.state;installed=result.changed;
-  }catch(error){console.warn('Course unavailable:',error.message);storageError=copy.loadingError;}
-  if(!state){
+  const needWords = !bundledCatalog && (needReference || current?.deck.catalogRevision !== courseRevision);
+  const [words, phrases, spoken] = await Promise.allSettled([
+    needWords ? fetchCourse(CATALOG_URL) : null,
+    !bundledPhrases && !has(PHRASE_CATALOG_ID) ? fetchCourse(PHRASE_CATALOG_URL) : null,
+    !bundledSpoken && !has(SPOKEN_CATALOG_ID) ? fetchCourse(SPOKEN_CATALOG_URL) : null
+  ]);
+  if (phrases.status === 'fulfilled' && phrases.value) bundledPhrases = phrases.value;
+  if (spoken.status === 'fulfilled' && spoken.value) bundledSpoken = spoken.value;
+  if (!needWords) return false;
+  try {
+    if (words.status === 'rejected') throw words.reason;
+    const result = installCatalog(needReference ? null : saved, words.value);
+    bundledCatalog = words.value;
+    if (!needReference) state = result.state;
+    return result.changed;
+  } catch (error) {
+    console.warn('Course unavailable:',error.message);
+    storageError=copy.loadingError;
+    return false;
+  }
+}
+
+async function prepareGuest(idb) {
+  let installed = await loadCourses(state);
+  if (!state) {
     state={version:1,activeDeckId:starter.deck.id,decks:[structuredClone(starter)],events:[],settings:{timeZone:'Europe/Moscow',reminder:'19:00',theme:'light',sound:true},session:null};
     installed=true;
   }
-  if(phraseCourse.status==='fulfilled')bundledPhrases=phraseCourse.value;
-  if(spokenCourse.status==='fulfilled')bundledSpoken=spokenCourse.value;
-  if(addBundledPhrases()||installed)await save();
+  if(addBundledPhrases()||installed)await save(false);
   if(!idb)storageError='IndexedDB недоступна. Используется резервное хранилище браузера; регулярно скачивай копию.';
   reconcileKnownSession(state);
   try{const draft=JSON.parse(localStorage.getItem('lexicon-draft')),a=state.session;if(a&&draft?.sessionId===a.id&&draft.index===a.index&&draft.taskId===a.tasks[a.index]?.attemptId&&draft.phase===a.phase&&!a.feedback)a.input=draft.input;}catch{}
   if(!state.sync)await save(false);
+}
+
+async function init() {
+  const idb = await openStorage();
+  try {
+    state = await readState();
+  } catch {
+    storageError='Не удалось открыть сохранённые данные. Перезагрузи страницу, данные не перезаписаны.';
+    $('#app').innerHTML='<div class="boot">Не удалось открыть базу данных<span>Перезагрузи страницу. Существующие данные не перезаписаны.</span></div>';
+    return;
+  }
+  guestReady = prepareGuest(idb);
+  await Promise.all([guestReady, startCloud()]);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-  await startCloud();setInterval(()=>{if(!document.hidden&&accountUser)refreshDecks();},60000);
+  setInterval(()=>{if(!document.hidden&&accountUser)refreshDecks();},60000);
 }
 init().catch(err=>{console.error(err);$('#app').innerHTML='<div class="boot">Не удалось запустить приложение<span>Попробуй перезагрузить страницу. Твои данные не удалены.</span></div>';});

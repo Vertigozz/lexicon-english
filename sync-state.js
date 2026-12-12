@@ -9,7 +9,10 @@ function canonical(value){
 }
 // PostgreSQL jsonb reorders object keys. Equality must compare values, not wire order.
 export const stateSignature=value=>JSON.stringify(canonical(value));
-const equal = (a,b) => stateSignature(a) === stateSignature(b);
+// Most local copies have identical key order. Preserve the canonical comparison
+// for reordered JSON (including PostgreSQL jsonb) and conflict resolution.
+const equal = (a,b) => a === b || JSON.stringify(a) === JSON.stringify(b) ||
+  stateSignature(a) === stateSignature(b);
 const zero = '0000000000000000:legacy';
 const latest = (a=zero,b=zero) => a>b?a:b;
 const meta = s => s?.sync || {};
@@ -17,7 +20,9 @@ const keys = (...objects) => [...new Set(objects.flatMap(o=>Object.keys(o||{})))
 const stampFor = (s,group,key) => meta(s)[group]?.[key] || zero;
 
 export function stampState(state, previous, device, now=Date.now()) {
-  if(previous&&state.sync&&equal({...state,sync:undefined},{...previous,sync:undefined}))return state;
+  if(previous && state.sync && state.events.length === previous.events.length &&
+     state.activeDeckId === previous.activeDeckId && equal(state.session, previous.session) &&
+     equal({...state,sync:undefined},{...previous,sync:undefined}))return state;
   const old=meta(previous), retained=meta(state);
   const clock=Math.max(now,old.clock||0,retained.clock||0)+1;
   const stamp=`${String(clock).padStart(16,'0')}:${device}`;
@@ -51,7 +56,11 @@ export function mergeStates(left,right) {
     m[group]={};for(const key of keys(meta(a)[group],meta(b)[group]))m[group][key]=latest(stampFor(a,group,key),stampFor(b,group,key));
   }
   m.active=latest(meta(a).active,meta(b).active);m.session=latest(meta(a).session,meta(b).session);
-  const choose=(x,y,sx,sy)=>sx>sy?x:sy>sx?y:stateSignature(x??null)>stateSignature(y??null)?x:y;
+  function choose(x,y,sx,sy) {
+    if (sx !== sy) return sx > sy ? x : y;
+    if (x === y || JSON.stringify(x) === JSON.stringify(y)) return y;
+    return stateSignature(x ?? null) > stateSignature(y ?? null) ? x : y;
+  }
   const settings={};
   for(const key of keys(a.settings,b.settings))settings[key]=clone(choose(a.settings[key],b.settings[key],stampFor(a,'settings',key),stampFor(b,'settings',key)));
   const ad=new Map(a.decks.map(d=>[d.deck.id,d])),bd=new Map(b.decks.map(d=>[d.deck.id,d]));
@@ -69,7 +78,10 @@ export function mergeStates(left,right) {
   if(session&&(!ids.has(session.deckId)||(session.syncEpoch||zero)!==(m.epochs[session.deckId]||zero)||(session.phase!=='result'&&events.some(e=>e.type==='session_completed'&&e.sessionId===session.id))))session=null;
   let activeDeckId=choose(a.activeDeckId,b.activeDeckId,meta(a).active||zero,meta(b).active||zero);
   if(!ids.has(activeDeckId))activeDeckId=decks[0]?.deck.id;
-  return reconcileKnownSession({...clone(a),version:1,decks,events,settings,session,activeDeckId,sync:m});
+  // The merged fields already contain independent copies.
+  const extras = {...a};
+  for (const key of ['decks','events','settings','session','sync']) delete extras[key];
+  return reconcileKnownSession({...clone(extras),version:1,decks,events,settings,session,activeDeckId,sync:m});
 }
 
 // The built-in 1000-word course is fetched locally instead of uploaded on every answer.
