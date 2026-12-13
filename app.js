@@ -208,7 +208,7 @@ function mountSpeakingPage(){
   speakingView=root;
   speakingAccount=store.user.id;
   tutorStyles ??= routeStyle('./speaking.css?v=1').catch(error => { tutorStyles = null; throw error; });
-  Promise.all([import('./speaking.js?v=15'),tutorStyles]).then(([{mountSpeaking}])=>{
+  Promise.all([import('./speaking.js?v=16'),tutorStyles]).then(([{mountSpeaking}])=>{
     if(speakingView!==root||nav.route!=='speaking')return;
     unmountSpeaking=mountSpeaking(root,{
       endpoint:speakingConfig.endpoint||new URL('/functions/v1/tutor',cloudConfig.url).href,

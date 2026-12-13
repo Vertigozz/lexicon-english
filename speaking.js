@@ -1,4 +1,5 @@
 import { createLocalAudioTrack, Room, RoomEvent, Track } from './vendor/livekit.js';
+import { callTiming } from './speaking-timing.js?v=1';
 
 const phases = {
   starting: 'Подключаем тьютора…',
@@ -40,6 +41,9 @@ const callIcon = (shape, toggle = false) => `<svg viewBox="0 0 24 24" fill="none
 const videoIcon = '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>';
 const micIcon = '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>';
 const hangUpIcon = '<path d="M3 12a13 13 0 0 1 18 0v4l-5 1-1.5-3a9 9 0 0 0-5 0L8 17l-5-1Z"/>';
+
+// The previous view may still be releasing a slot when the user comes back.
+let pendingRelease;
 
 export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }) {
   root.innerHTML = `
@@ -158,8 +162,12 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   } catch {}
   const selectedMode = () => find('input[name="speaking-mode"]:checked').value;
   let current;
-  let closing;
+  let closing = pendingRelease;
   let disposed = false;
+  closing?.then(() => {
+    closing = undefined;
+    render();
+  });
 
   async function api(method, accessToken, { mode, pauseMs, preferences, sessionId } = {}) {
     const url = new URL(endpoint);
@@ -203,7 +211,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       }
     }
     start.disabled = Boolean(closing);
-    unlock.hidden = !current?.workerReady || current.unlocked && !current.audioBlocked;
+    unlock.hidden = current?.restoring || !current?.workerReady || current.unlocked && !current.audioBlocked;
     modePicker.hidden = isLive();
     modePicker.disabled = Boolean(closing);
     tutorSettings.disabled = Boolean(closing);
@@ -213,7 +221,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     }
     speedSelect.closest('.speaking-option').hidden = isLive();
     liveNote.hidden = !isLive();
-    done.hidden = current?.mode !== 'manual' || current?.phase !== 'listening';
+    done.hidden = !current?.unlocked || current?.mode !== 'manual' || current?.phase !== 'listening';
     done.disabled = Boolean(current?.sending || current?.paused || current?.audioBlocked);
     mic.disabled = !current?.unlocked || current.phase !== 'listening';
     toggleVideo.disabled = !current?.videoPublication;
@@ -225,7 +233,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       : toggleVideo.disabled ? 'Видео подключается' : 'Выключить видео');
     videoPlaceholder.textContent = voiceOnly ? 'Только голос' : current?.videoOff ? 'Видео выключено' : 'Подключаем видео…';
     if (message !== undefined) status.textContent = message;
-    else if (current?.workerReady && (!current.unlocked || current.audioBlocked)) {
+    else if (current?.workerReady && !current.restoring && (!current.unlocked || current.audioBlocked)) {
       status.textContent = 'Нажми «Включить звук», чтобы услышать тьютора.';
     } else if (current?.phase === 'listening' && current.mode === 'auto') {
       status.textContent = current.pauseMs === null ? 'Твой ход. Тьютор ответит, когда ты закончишь.'
@@ -257,28 +265,34 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   }
 
   function setPhase(call, state) {
-    if (current !== call || !Number.isSafeInteger(state.seq) || state.seq < call.seq) return;
-    call.seq = state.seq;
+    if (current !== call || !Number.isSafeInteger(state?.seq) || state.seq < call.seq) return;
     if (state.phase === 'error') {
-      void stop('Тьютор не успел подключиться. Попробуй начать звонок снова.');
+      void stop(call, 'Тьютор не успел подключиться. Попробуй начать звонок снова.');
       return;
     }
     if (state.phase === 'ended') {
-      void stop('Время тестового звонка закончилось.');
+      void stop(call, 'Время тестового звонка закончилось.', 'expired');
       return;
     }
     if (!Object.hasOwn(phases, state.phase)) return;
+    if (call.restoring) {
+      if (state.seq >= (call.buffered?.seq ?? -1)) call.buffered = state;
+      return;
+    }
     if (call.connection.connectBy && state.endsAt && state.endsAt !== call.endsAt) {
       const remaining = Date.parse(state.endsAt) - Date.parse(state.serverNow);
       if (Number.isFinite(remaining)) {
         call.endsAt = state.endsAt;
         clearTimeout(call.timer);
         clearTimeout(call.startupTimer);
+        call.deadline = performance.now() + remaining;
         startCountdown(call, remaining);
       }
     }
+    call.seq = state.seq;
     call.phase = state.phase;
     call.turn = state.turn;
+    call.timing.state(state);
     if (state.phase !== 'starting') clearTimeout(call.startupTimer);
     updateMicrophone(call);
     render();
@@ -290,7 +304,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       if (current !== call) return;
       const seconds = Math.max(0, Math.ceil((expires - performance.now()) / 1000));
       if (!seconds) {
-        void stop('Время тестового звонка закончилось.');
+        void stop(call, 'Время тестового звонка закончилось.', 'expired');
         return;
       }
       countdown.hidden = false;
@@ -309,22 +323,75 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     return Object.entries(call.preferences).every(([key, value]) => (settings[key] ?? tutorFields[key].defaultValue) === value);
   }
 
-  function rpc(call, method, payload = '') {
+  function rpc(call, method, payload = '', responseTimeout = 4000) {
     return call.room.localParticipant.performRpc({
-      destinationIdentity: call.connection.workerIdentity, method, payload, responseTimeout: 4_000,
+      destinationIdentity: call.connection.workerIdentity, method, payload, responseTimeout,
     }).then(value => JSON.parse(value));
   }
 
+  // LiveKit's own response timer starts after the request is sent. Also
+  // bound time spent waiting for transport during a network interruption.
+  async function readStatus(call, timeout) {
+    let timer;
+    try {
+      return await Promise.race([
+        rpc(call, 'lexicon.status', '', timeout),
+        new Promise(resolve => { timer = setTimeout(resolve, timeout); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+
+  // A stale status must never affect another call, or a more recent
+  // reconnect of the same call. Keep the mic closed until state is confirmed.
+  async function syncStatus(call, restoring = false) {
+    const until = Math.min(call.deadline, performance.now() + (restoring ? 8500 : 12000));
+    const epoch = call.epoch;
+    const valid = () => current === call && (!restoring || epoch === call.epoch);
+    while (valid() && performance.now() < until) {
+      const attempt = call.epoch;
+      if (!call.transportDown) {
+        let state;
+        try {
+          const remaining = Math.max(1, Math.ceil(until - performance.now()));
+          state = await readStatus(call, Math.min(4000, remaining));
+        } catch { /* Retry only within this connection's remaining budget. */ }
+        if (!valid()) return false;
+        if (performance.now() >= until) break;
+        if (attempt === call.epoch && Number.isSafeInteger(state?.seq) && state.seq >= call.seq &&
+            (Object.hasOwn(phases, state.phase) || ['error', 'ended'].includes(state.phase))) {
+          if ((state.mode ?? 'manual') !== call.mode || (state.pauseMs ?? null) !== call.pauseMs ||
+              !matchesPreferences(call, state) || (call.unlocked && (state.lessonPlan ?? 'free') !== call.lessonPlan)) {
+            void stop(call, 'Тьютор не применил настройки. Попробуй начать звонок снова.', 'settings');
+            return false;
+          }
+          call.timing.mark('status_ms');
+          call.statusKnown = true;
+          call.restoring = false;
+          if (call.buffered?.seq > state.seq) state = call.buffered;
+          call.buffered = undefined;
+          setPhase(call, state);
+          return current === call;
+        }
+      }
+      await new Promise(resolve => setTimeout(resolve, Math.min(400, until - performance.now())));
+    }
+    if (valid()) void stop(call, restoring ? 'Связь не восстановилась.' :
+      'Тьютор не подключился. Попробуй начать звонок снова.', restoring ? 'reconnect_timeout' : 'status_timeout');
+    return false;
+  }
+
   async function release(call) {
+    // POST may still reserve the only slot after the user hung up.
+    if (!call.connection && call.reservation) call.connection = await call.reservation.catch(() => null);
     if (call.released || !call.connection) return;
     call.released = true;
     await api('DELETE', call.accessToken, { sessionId: call.connection.sessionId }).catch(() => {});
   }
 
-  async function stop(message = 'Звонок завершён.') {
-    const call = current;
-    if (!call) return;
+  async function stop(call, message = 'Звонок завершён.', reason = 'failed') {
+    if (!call || call !== current) return closing;
     current = undefined;
+    const summary = call.timing.end(reason);
     clearTimeout(call.timer);
     clearTimeout(call.startupTimer);
     clearInterval(call.mediaSampler);
@@ -339,9 +406,15 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     countdown.textContent = '';
     messages.replaceChildren();
     chatEmpty.hidden = false;
-    closing = Promise.allSettled([call.room.disconnect(), release(call)]);
+    // Local capture stops immediately. Give the final summary a short window
+    // on a normal hangup, but never hold pagehide or a failed connection.
+    const flush = summary && reason === 'hangup'
+      ? Promise.race([summary, new Promise(resolve => setTimeout(resolve, 150))]) : null;
+    const finish = () => Promise.allSettled([call.room.disconnect(), release(call)]);
+    closing = pendingRelease = flush ? flush.then(finish) : finish();
     render(message);
     await closing;
+    if (pendingRelease === closing) pendingRelease = undefined;
     closing = undefined;
     render(message);
     if (!disposed && (document.activeElement === document.body || callPanel.contains(document.activeElement))) start.focus();
@@ -408,46 +481,54 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     const preferences = getPreferences();
     const lessonPlan = isLesson() ? lessonSelect.value : 'free';
     const call = { room, mode, pauseMs, preferences, lessonPlan, phase: 'starting', seq: -1, turn: 0, paused: false, sending: false,
-      startedAt: performance.now(), firstMedia: {}, lastMediaStats: new Map() };
+      epoch: 0, startedAt: performance.now(), firstMedia: {}, lastMediaStats: new Map() };
+    call.timing = callTiming(call, audio);
     current = call;
     render();
     try {
       // Unlock playback and request permission from the explicit Start gesture.
       const audioUnlocked = room.startAudio().then(() => true, () => false);
-      const auth = getAccessToken().catch(() => null);
+      const auth = getAccessToken().then(token => {
+        call.timing.mark('auth_ms');
+        return token;
+      }).catch(() => null);
       const track = await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
       if (current !== call) { track.stop(); return; }
       call.track = track;
+      call.timing.mark('mic_ms');
       track.mediaStreamTrack.addEventListener('ended', () => {
-        if (current === call) void stop('Доступ к микрофону потерян. Проверь настройки и начни звонок снова.');
+        if (current === call) void stop(call, 'Доступ к микрофону потерян. Проверь настройки и начни звонок снова.', 'mic_lost');
       });
       updateMicrophone(call);
       call.accessToken = await auth;
       if (current !== call) return;
-      if (!call.accessToken) { await stop(errors.AUTH_REQUIRED); return; }
-      call.connection = await api('POST', call.accessToken, { mode, pauseMs, preferences });
-      if (current !== call) { await release(call); return; }
+      if (!call.accessToken) { await stop(call, errors.AUTH_REQUIRED, 'auth'); return; }
+      call.timing.mark('request_ms');
+      call.reservation = api('POST', call.accessToken, { mode, pauseMs, preferences });
+      call.connection = await call.reservation;
+      if (current !== call) return;
+      call.timing.mark('reserved_ms');
       if ((call.connection.mode ?? 'manual') !== call.mode) {
-        await stop('Автоматический режим пока недоступен. Выбери «Вручную» и попробуй снова.');
+        await stop(call, 'Автоматический режим пока недоступен. Выбери «Вручную» и попробуй снова.');
         return;
       }
       if ((call.connection.pauseMs ?? null) !== pauseMs) {
-        await stop('Настройка паузы пока недоступна. Выбери «По смыслу фразы» и попробуй снова.');
+        await stop(call, 'Настройка паузы пока недоступна. Выбери «По смыслу фразы» и попробуй снова.');
         return;
       }
       if (!matchesPreferences(call, call.connection)) {
-        await stop('Сервер не применил настройки тьютора. Обнови страницу и попробуй снова.');
+        await stop(call, 'Сервер не применил настройки тьютора. Обнови страницу и попробуй снова.');
         return;
       }
       const { serverUrl, participantToken, workerIdentity, avatarIdentity, endsAt, connectBy, serverNow } = call.connection;
       const voiceOnly = preferences.mediaMode === 'voice';
       const audioIdentity = voiceOnly ? workerIdentity : avatarIdentity;
-      if (connectBy) {
-        call.timer = setTimeout(() => void stop('Тьютор не успел подключиться. Попробуй начать звонок снова.'),
-          Math.max(0, Date.parse(connectBy) - Date.parse(serverNow)));
-      } else {
-        call.timer = setTimeout(() => void stop('Время тестового звонка закончилось.'), Math.max(0, Date.parse(endsAt) - Date.now()));
-      }
+      const remaining = connectBy ? Date.parse(connectBy) - Date.parse(serverNow) : Date.parse(endsAt) - Date.now();
+      if (!Number.isFinite(remaining) || remaining <= 0) throw new Error('Invalid call deadline');
+      call.deadline = performance.now() + remaining;
+      call.timer = setTimeout(() => void stop(call, connectBy ?
+        'Тьютор не успел подключиться. Попробуй начать звонок снова.' : 'Время тестового звонка закончилось.',
+        connectBy ? 'connect_timeout' : 'expired'), remaining);
 
       const subscribe = (publication, participant) => {
         if (current !== call) return;
@@ -475,6 +556,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
               call.videoFrame = undefined;
               if (current !== call) return;
               call.firstVideoSeen = true;
+              call.timing.mark('video_ms');
               call.firstMedia.first_video_ms = Math.round(performance.now() - call.startedAt);
             });
           }
@@ -520,19 +602,29 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
         if (topic === 'lexicon.state') setPhase(call, data);
         if (topic === 'lexicon.caption' && data) appendMessage(data);
       });
-      room.on(RoomEvent.Reconnecting, () => {
+      room.on(RoomEvent.ActiveSpeakersChanged, participants => {
+        if (current === call) call.timing.speakers(participants.includes(room.localParticipant));
+      });
+      const reconnecting = () => {
         if (current !== call) return;
+        call.epoch++;
+        call.transportDown = call.restoring = true;
+        call.timing.reconnect();
         call.phase = 'reconnecting';
         updateMicrophone(call);
         render();
-      });
+      };
+      room.on(RoomEvent.Reconnecting, reconnecting);
+      room.on(RoomEvent.SignalReconnecting, reconnecting);
       room.on(RoomEvent.Reconnected, () => {
         if (current !== call) return;
+        if (!call.transportDown) reconnecting();
+        call.transportDown = false;
         room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: workerIdentity, allowAll: true }]);
-        if (call.workerReady) rpc(call, 'lexicon.status').then(state => setPhase(call, state)).catch(() => void stop('Связь не восстановилась.'));
+        if (call.statusKnown) void syncStatus(call, true);
       });
       room.on(RoomEvent.Disconnected, () => {
-        if (current === call && call.roomConnected) void stop('Соединение завершено. Можно начать новый звонок.');
+        if (current === call && call.roomConnected) void stop(call, 'Соединение завершено. Можно начать новый звонок.', 'disconnected');
       });
       room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: workerIdentity, allowAll: true }]);
       const connectOptions = { autoSubscribe: false, maxRetries: 1, websocketTimeout: 8_000 };
@@ -546,6 +638,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
           });
         } catch (error) {
           if (current !== call || error.status === 401 || error.status === 403) throw error;
+          call.timing.mark('fallback_ms');
           // Reuse the same room and token when the relay is unavailable.
           await room.connect(serverUrl, participantToken, {
             ...connectOptions, rtcConfig: { iceTransportPolicy: 'all' },
@@ -554,76 +647,60 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       }
       if (current !== call) { await room.disconnect(); return; }
       call.roomConnected = true;
+      call.timing.mark('room_ms');
       room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: workerIdentity, allowAll: true }]);
       for (const participant of room.remoteParticipants.values()) {
         for (const publication of participant.trackPublications.values()) subscribe(publication, participant);
       }
       const published = room.localParticipant.publishTrack(track, { source: Track.Source.Microphone }).then(() => true, () => false);
-      const waitUntil = Date.now() + 12_000;
-      while (current === call && Date.now() < waitUntil) {
-        try {
-          const state = await rpc(call, 'lexicon.status');
-          if ((state.mode ?? 'manual') !== call.mode) {
-            await stop('Автоматический режим пока недоступен. Выбери «Вручную» и попробуй снова.');
-            return;
-          }
-          if ((state.pauseMs ?? null) !== pauseMs) {
-            await stop('Настройка паузы пока недоступна. Выбери «По смыслу фразы» и попробуй снова.');
-            return;
-          }
-          if (!matchesPreferences(call, state)) {
-            await stop('Тьютор не применил настройки. Попробуй начать звонок снова.');
-            return;
-          }
-          setPhase(call, state);
-          break;
-        } catch {
-          await new Promise(resolve => setTimeout(resolve, 400));
-        }
-      }
-      if (current !== call) return;
-      if (call.seq === -1) { await stop('Тьютор не подключился. Попробуй начать звонок снова.'); return; }
+      if (!await syncStatus(call) || current !== call) return;
       const micReady = await published;
       if (current !== call) return;
-      if (!micReady) { await stop('Микрофон не подключился. Попробуй начать звонок снова.'); return; }
+      if (!micReady) { await stop(call, 'Микрофон не подключился. Попробуй начать звонок снова.'); return; }
       call.audioUnlocked = await audioUnlocked;
       if (current !== call) return;
       call.workerReady = true;
+      call.timing.mark('worker_ms');
       call.mediaSampler = setInterval(() => void sampleMedia(call), 10_000);
       if (call.audioUnlocked && room.canPlaybackAudio) await ready(call);
       else render();
     } catch (error) {
       if (current !== call) return;
       const denied = error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError';
-      await stop(denied ? 'Разреши микрофон в настройках браузера и попробуй снова.' :
+      await stop(call, denied ? 'Разреши микрофон в настройках браузера и попробуй снова.' :
         error.name === 'NotFoundError' ? 'Микрофон не найден.' :
         error.cause === 'tutor-api' ? error.message :
-        'Не удалось подключить звонок. Проверь интернет и попробуй снова.');
+        'Не удалось подключить звонок. Проверь интернет и попробуй снова.',
+        denied ? 'denied' : error.name === 'TimeoutError' ? 'timeout' : 'failed');
     }
   }
 
   async function ready(call) {
-    if (current !== call || call.readyPending) return;
+    if (current !== call || call.readyPending || call.restoring) return;
+    const epoch = call.epoch;
     call.readyPending = true;
     try {
       await call.room.startAudio();
-      if (current !== call) return;
+      if (current !== call || epoch !== call.epoch) return;
       if (!call.unlocked) {
         const state = await rpc(call, 'lexicon.ready', call.lessonPlan === 'free' ? '' : call.lessonPlan);
-        if (current !== call) return;
+        if (current !== call || epoch !== call.epoch) return;
         if ((state.lessonPlan ?? 'free') !== call.lessonPlan) {
-          await stop('Тьютор не загрузил выбранный урок. Попробуй начать звонок снова.');
+          await stop(call, 'Тьютор не загрузил выбранный урок. Попробуй начать звонок снова.');
           return;
         }
-        if (!call.endsAt) call.startupTimer = setTimeout(() => void stop('Тьютор не успел ответить. Попробуй начать звонок снова.'), 32_000);
+        call.timing.mark('ready_ms');
+        if (!call.endsAt) call.startupTimer = setTimeout(() => void stop(call, 'Тьютор не успел ответить. Попробуй начать звонок снова.', 'ready_timeout'), 32_000);
         setPhase(call, state);
       }
+      if (current !== call || epoch !== call.epoch) return;
       call.unlocked = true;
+      if (!call.restoring) call.timing.state({phase:call.phase, turn:call.turn});
       call.audioBlocked = false;
       updateMicrophone(call);
       render();
     } catch {
-      if (current === call) render('Не удалось включить звук. Нажми «Включить звук» ещё раз.');
+      if (current === call && epoch === call.epoch) render('Не удалось включить звук. Нажми «Включить звук» ещё раз.');
     } finally {
       call.readyPending = false;
     }
@@ -631,7 +708,8 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
 
   start.addEventListener('click', () => void begin());
   audio.addEventListener('playing', () => {
-    if (!current || current.firstAudioSeen) return;
+    if (!current?.audioTrack || current.firstAudioSeen) return;
+    current.timing.playing();
     current.firstAudioSeen = true;
     current.firstMedia.first_audio_ms = Math.round(performance.now() - current.startedAt);
   });
@@ -650,7 +728,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     modeHint.hidden = !pauseSettings.hidden;
   });
   unlock.addEventListener('click', () => { if (current) void ready(current); });
-  end.addEventListener('click', () => void stop());
+  end.addEventListener('click', () => void stop(current, undefined, 'hangup'));
   toggleVideo.addEventListener('click', () => {
     const call = current;
     if (!call?.videoPublication) return;
@@ -667,25 +745,33 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   });
   done.addEventListener('click', async () => {
     const call = current;
-    if (!call || call.mode !== 'manual' || call.phase !== 'listening' || call.sending || call.paused || call.audioBlocked) return;
+    if (!call?.unlocked || call.mode !== 'manual' || call.phase !== 'listening' || call.sending || call.paused || call.audioBlocked) return;
+    const epoch = call.epoch;
+    call.timing.commit();
     call.sending = true;
     render();
     try {
-      setPhase(call, await rpc(call, 'lexicon.commit', String(call.turn)));
+      const state = await rpc(call, 'lexicon.commit', String(call.turn));
+      if (epoch === call.epoch) setPhase(call, state);
     } catch {
-      try { setPhase(call, await rpc(call, 'lexicon.status')); }
-      catch { if (current === call) render('Ответ не подтверждён. Проверь соединение и повтори.'); }
+      if (current !== call || epoch !== call.epoch) return;
+      try {
+        const state = await rpc(call, 'lexicon.status');
+        if (epoch === call.epoch) setPhase(call, state);
+      } catch {
+        if (current === call && epoch === call.epoch) render('Ответ не подтверждён. Проверь соединение и повтори.');
+      }
     } finally {
       call.sending = false;
-      render(status.textContent);
+      if (current === call) render(status.textContent);
     }
   });
-  const onLeave = () => void stop();
+  const onLeave = () => void stop(current, undefined, 'leave');
   window.addEventListener('pagehide', onLeave);
   render();
   return () => {
     disposed = true;
     window.removeEventListener('pagehide', onLeave);
-    return stop();
+    return stop(current, undefined, 'leave');
   };
 }
