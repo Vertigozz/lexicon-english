@@ -118,7 +118,7 @@ async function loadFeatures() {
     import('./study-controller.js?v=2'),
     import('./dictionary-controller.js?v=2'),
     import('./materials.js?v=2'),
-    import('./speech.js?v=1'),
+    import('./speech.js?v=2'),
     import('./events.js?v=1'),
     import('./settings.js?v=2')
   ]);
@@ -170,8 +170,8 @@ const routes = new Map([
     features.statisticsPage = statisticsPage;
   }],
   ['pairs',async () => {
-    const [{PairsQuiz}] = await Promise.all([import('./pairs.js?v=63'),routeStyle('./pairs.css?v=1')]);
-    features.pairsQuiz = new PairsQuiz(word => features.dictionary.speechButton(word.word,
+    const [{PairsQuiz}] = await Promise.all([import('./pairs.js?v=64'),routeStyle('./pairs.css?v=2')]);
+    features.pairsQuiz = new PairsQuiz(store,features.speech,word => features.dictionary.speechButton(word.word,
       {id:word.id,className:'pair-speech',hint:false}));
   }]
 ]);
@@ -225,7 +225,7 @@ function profilePage(){
     accountPanel({configured,user:store.user,status:store.status,guestAvailable:store.guestAvailable});
 }
 function pairsPage(){
-  return `${heading('Найти пары',`Соедини английские ${phrases()?'фразы':'слова'} с их переводами. За пару с первой попытки — 2 очка, за пару после ошибки — 1.`)}
+  return `${heading('Найти пары','Соедини английские '+(phrases()?'фразы':'слова')+' с их переводами.')}
     <section class="neo pair-panel" aria-label="Квиз «Найти пары»" id="pairs-quiz"></section>`;
 }
 function applyTheme(theme){
@@ -239,6 +239,7 @@ function render(options={}){
   if(!authReady)return;
 
   const {route} = nav;
+  features?.pairsQuiz?.detach();
   const {state,user:accountUser,cloud,scope} = store;
   features?.speech.detach();
   if (route !== 'study' || state?.session?.phase !== 'study') features?.study.resetReveal();

@@ -39,9 +39,15 @@ export function createSpeech({store,deck,phrases,canRecord,toast}) {
   }
   window.speechSynthesis?.addEventListener('voiceschanged',updateVoiceSelector);
 
-  function pronounceWord(word,language='en-GB',{preview=false}={}){
-    if(!preview&&!store.state.settings.sound)return toast('Включи произношение в настройках.');
-    if(!('speechSynthesis' in window))return toast('Этот браузер не поддерживает озвучку.');
+  function pronounceWord(word,language='en-GB',{preview=false,ended,failed}={}){
+    if(!preview&&!store.state.settings.sound) {
+      failed?.();
+      return toast('Включи произношение в настройках.');
+    }
+    if(!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      if(failed)return failed();
+      return toast('Этот браузер не поддерживает озвучку.');
+    }
     answerVoice.cancel();
     speechSynthesis.cancel();
     const voice=preferredVoiceURI?englishVoices().find(option=>option.voiceURI===preferredVoiceURI):null;
@@ -49,7 +55,9 @@ export function createSpeech({store,deck,phrases,canRecord,toast}) {
     if(voice)utterance.voice=voice;
     utterance.lang=voice?.lang||language;
     utterance.rate=.85;
+    if(ended) utterance.onend=ended;
     utterance.onerror=event=>{
+      if(failed)return failed();
       if(event.error!=='canceled'&&event.error!=='interrupted')toast('Английский голос недоступен. Проверь настройки устройства.');
     };
     speechSynthesis.speak(utterance);
