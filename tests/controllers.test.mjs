@@ -163,3 +163,26 @@ test('a late optional course cannot change the active account or replace an exis
   assert.equal(store.state.decks[0],existing);
   assert.equal(requests,1);
 });
+
+test('direct tutor link can authenticate before the guest decks, without early writes',async t=>{
+  browser(t);
+  const local = Promise.withResolvers();
+  const authenticated = Promise.withResolvers();
+  const noop=()=>{};
+  const writes=[];
+  const store=createProgressSync({
+    nav:{route:'speaking'},authSession:createAuthSession({}),render:noop,toast:noop,
+    beforeAccountChange:user=>authenticated.resolve(user.id),onAccount:noop,onRecovery:noop,
+    read:async scope=>scope ? null : local.promise,
+    write:async(state,scope)=>{writes.push(scope);return structuredClone(state);},
+    connect:callbacks=>({client:{},start:()=>callbacks.account({id:'student'})})
+  });
+  const boot=store.start(noop,connected=>assert.ok(connected));
+  assert.equal(await authenticated.promise,'student');
+  assert.deepEqual(writes,[]);
+  assert.equal(store.user,null);
+  local.resolve(null);
+  await boot;
+  assert.equal(store.scope,'student');
+  assert.equal(writes.at(-1),'student');
+});

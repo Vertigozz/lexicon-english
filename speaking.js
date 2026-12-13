@@ -52,7 +52,7 @@ const hangUpIcon = '<path d="M3 12a13 13 0 0 1 18 0v4l-5 1-1.5-3a9 9 0 0 0-5 0L8
 // The previous view may still be releasing a slot when the user comes back.
 let pendingRelease;
 
-export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }) {
+export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken, onCallChange }) {
   root.innerHTML = `
     <section class="neo speaking-panel" aria-label="Голосовой урок">
       <div class="speaking-call" hidden>
@@ -402,6 +402,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   async function stop(call, message = 'Звонок завершён.', reason = 'failed') {
     if (!call || call !== current) return closing;
     current = undefined;
+    onCallChange?.(false);
     const summary = call.timing.end(reason);
     clearTimeout(call.timer);
     clearTimeout(call.startupTimer);
@@ -512,6 +513,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       epoch: 0, startedAt: performance.now(), firstMedia: {}, lastMediaStats: new Map() };
     call.timing = callTiming(call, audio);
     current = call;
+    onCallChange?.(true);
     render();
     try {
       // Unlock playback and request permission from the explicit Start gesture.

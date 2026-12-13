@@ -17,6 +17,7 @@ jobs:
       - run: node tests/loading.cjs
       - run: node tests/storage-browser.cjs
       - run: node tests/speaking-browser.cjs
+      - run: node tests/tutor-loading.cjs
       - name: Time desktop and mobile interactions on localhost
         run: |
           python3 -m http.server 8800 --bind 127.0.0.1 > /dev/null 2>&1 &

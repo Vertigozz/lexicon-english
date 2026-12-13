@@ -24,8 +24,9 @@ export function createNavigation({render,onFavorites,onCloseLookup,authRedirect}
 
   function navigate(next) {
     redirect(next);
-    render();
+    const mounted = render();
     window.scrollTo({top:0,behavior:'instant'});
+    return mounted;
   }
 
   function sidebar(accountUser,q){const nav=[['dashboard','grid','Обзор'],['today','calendar','Сегодня'],['vocabulary','book','Словарь'],['roadmap','map','Карта'],['statistics','chart','Статистика']];nav.push(['pairs','pairs','Найти пары']);
@@ -86,6 +87,8 @@ export function createNavigation({render,onFavorites,onCloseLookup,authRedirect}
     }
     if (dark !== theme) syncTheme(app,dark);
     theme = dark;
+    // A running call owns the content node, including its media elements.
+    if (page === null) return;
     const notices = `${storageError?`<div class="notice error">${icon('info')}${esc(storageError)} ${btn('Скачать копию','backup','small')}</div>`:''}${!navigator.onLine?'<div class="notice">Ты офлайн. Слова и прогресс доступны на этом устройстве.</div>':''}`;
     const prefix = notices + (page.header || '');
     // Preserve the lesson heading and exit button while advancing within a phase.
@@ -123,8 +126,9 @@ export function createNavigation({render,onFavorites,onCloseLookup,authRedirect}
     target?.focus();
   }
 
-  function deckSettings() {
-      navigate('settings');
+  async function deckSettings() {
+      await navigate('settings');
+      if (route !== 'settings') return;
       const panel=$('#deck-settings');
       if(!panel)return;
       const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -77,7 +77,7 @@ async function check(browser,width) {
   };
   await page.goto('https://localhost/#speaking');
   await page.evaluate(async () => {
-    window.rooms=[]; window.deletes=[]; window.reports=[]; window.logs=[];
+    window.callChanges=[]; window.rooms=[]; window.deletes=[]; window.reports=[]; window.logs=[];
     console.debug=(key,data)=>{if(key==='[Lexicon tutor]') logs.push(data)};
     window.hold = () => {window.pending=new Promise((resolve,reject)=>{window.late=resolve;window.fail=reject})};
     window.fetch=async (url,options)=>{
@@ -98,7 +98,7 @@ async function check(browser,width) {
     nav.mount(document.querySelector('#app'),pageHeading('Europe/Moscow','Разговорная практика','')+
       '<div id="speaking-root"></div>',{status:{},user:{id:'private-user'},state:{settings:{theme:'light'}}},0);
     window.mount=()=>mountSpeaking(document.querySelector('#speaking-root'),
-      {endpoint:'https://localhost/tutor',getAccessToken:async()=> 'private-access'});
+      {endpoint:'https://localhost/tutor',onCallChange:value=>callChanges.push(value),getAccessToken:async()=> 'private-access'});
     window.dispose=mount();
     await document.fonts.ready;
   });
@@ -225,6 +225,8 @@ async function check(browser,width) {
   assert.equal(await page.evaluate(()=>room.closed && room.track.stopped),true);
   assert.ok(await page.evaluate(()=>reports.some(r=>r.event==='recovered') && reports.some(r=>r.event==='active') &&
     reports.some(r=>r.event==='end' && r.elapsed_ms<10000) && !JSON.stringify([reports,logs]).includes('private-')));
+  const changes = await page.evaluate(()=>callChanges);
+  assert.ok(changes.length && changes.length%2===0 && changes.every((v,i)=>v===(i%2===0)));
   assert.deepEqual(errors,[]);
   console.log(width,'OK: stale replies, reconnect, mute, cancellation, deadline, denial, WebRTC, lesson, leave');
   await page.close();

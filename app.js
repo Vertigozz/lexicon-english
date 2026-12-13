@@ -4,13 +4,16 @@ import {icon,deckLabel,esc,pageHeading} from './ui.js?v=1';
 import {isPhraseDeck} from './core.js?v=63';
 import {configured} from './cloud.js?v=65';
 import {accountPanel} from './account-panel.js?v=53';
-import {createNavigation} from './navigation.js?v=2';
-import {createProgressSync} from './progress-sync.js?v=3';
+import {createNavigation} from './navigation.js?v=3';
+import {createProgressSync} from './progress-sync.js?v=4';
 import {AuthScreen} from './auth-screen.js?v=36';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
 
 let features, toastTimer;
+let callActive = false;
+let allowLearning;
+const tutorFirst = new Promise(resolve => { allowLearning = resolve; });
 let speakingView, unmountSpeaking, speakingAccount;
 const $ = selector => document.querySelector(selector);
 const {emailLinkError,emailConfirmed,recoveryLink} = authLink(location);
@@ -20,13 +23,24 @@ let authStartupFailed = false;
 
 const nav = createNavigation({
   render,authRedirect:emailConfirmed || emailLinkError || recoveryLink,
-  onFavorites:() => { if (store.user) features.dictionary.refreshFavorites(); },
+  onFavorites:() => { if (store.user) features?.dictionary.refreshFavorites(); },
   onCloseLookup:() => features?.dictionary.cancelLookup()
 });
 const store = createProgressSync({
   nav,authSession,render,toast,onRecovery:beginRecovery,
   beforeAccountChange(user) {
+    if (user?.id !== store.user?.id) features?.materials.setAccount(null);
     if (speakingView && speakingAccount !== user?.id) clearSpeaking();
+    // Supabase has resolved the account. Voice practice requires no course data.
+    if (!authReady && !store.storageError && user && nav.route === 'speaking' && speakingConfig.enabled &&
+        !authSession.recoveryUser && !recoveryLink && !speakingView) {
+      const app = $('#app');
+      app.dataset.route = 'speaking';
+      const settings = {theme:document.documentElement.dataset.theme || 'light'};
+      nav.mount(app,speakingPage(user),{user,state:{settings},status:store.status},0);
+      app.querySelectorAll('[data-action]').forEach(el => { el.inert=true; });
+      mountSpeakingPage(user).finally(allowLearning);
+    } else allowLearning();
   },
   onAccount(user,client) {
     features?.dictionary.setAccount(user,client);
@@ -70,6 +84,11 @@ const authScreen = new AuthScreen({
 });
 
 function ready(connected) {
+  allowLearning();
+  if (speakingView) {
+    $('#app').querySelectorAll('[data-action]').forEach(el => { el.inert=false; });
+    if (!connected || speakingAccount !== store.user?.id) clearSpeaking();
+  }
   authStartupFailed = !connected;
   authReady = true;
   if(!authStartupFailed&&(emailConfirmed||emailLinkError||recoveryLink)){
@@ -110,21 +129,34 @@ async function toggleTheme() {
 
 // Start the exercise and page modules alongside the catalogs, without blocking sign-in.
 async function loadFeatures() {
+  if (nav.route === 'speaking') {
+    // A stalled optional module must never block account or storage recovery.
+    const timeout = setTimeout(allowLearning,1500);
+    await tutorFirst;
+    clearTimeout(timeout);
+  }
   const [
     {createOverview},{createStudy},{createDictionary},{createMaterials},{createSpeech},
-    {actionRegistry,bindEvents},{settingsPage}
+    {actionRegistry,bindEvents}
   ] = await Promise.all([
-    import('./overview.js?v=1'),
+    nav.route === 'speaking' ? {} : import('./overview.js?v=1'),
     import('./study-controller.js?v=2'),
     import('./dictionary-controller.js?v=2'),
-    import('./materials.js?v=2'),
+    import('./materials.js?v=3'),
     import('./speech.js?v=2'),
-    import('./events.js?v=1'),
-    import('./settings.js?v=2')
+    import('./events.js?v=1')
   ]);
 
   const context = {store,nav,plan,render,heading,phrases,toast};
-  const overview = createOverview(context);
+  const overview = createOverview?.(context);
+  if (!overview) {
+    const loadOverview = async () => {
+      const module = await import('./overview.js?v=1');
+      features.overview = module.createOverview(context);
+      for (const route of ['dashboard','today','roadmap']) routes.delete(route);
+    };
+    for (const route of ['dashboard','today','roadmap']) routes.set(route,loadOverview);
+  }
   const dictionary = createDictionary(context);
   const materials = createMaterials({...context,dictionary});
   const speech = createSpeech({
@@ -132,7 +164,8 @@ async function loadFeatures() {
     canRecord:() => nav.route === 'study' && !study.moving && !store.state.session?.feedback
   });
   const study = createStudy({...context,dictionary,materials,speech});
-  features = {overview,study,dictionary,materials,speech,settingsPage};
+  materials.setCallActive(callActive);
+  features = {overview,study,dictionary,materials,speech};
   const cloudAction = (element,name) => store.cloudAction(name,element);
   const actions = actionRegistry(nav.actions,study.actions,dictionary.actions,materials.actions,speech.actions,{
     'cloud-sync':cloudAction, 'cloud-logout':cloudAction,
@@ -165,6 +198,10 @@ function routeStyle(href) {
 }
 
 const routes = new Map([
+  ['settings',async () => {
+    const {settingsPage} = await import('./settings.js?v=2');
+    features.settingsPage = settingsPage;
+  }],
   ['statistics',async () => {
     const {statisticsPage} = await import('./statistics.js?v=1');
     features.statisticsPage = statisticsPage;
@@ -178,7 +215,7 @@ const routes = new Map([
 const pendingRoutes = new Map();
 function loadRoute(app,route) {
   nav.mount(app,'<p role="status">Загружаем раздел…</p>',store,plannedReviews().length);
-  if (pendingRoutes.has(route)) return;
+  if (pendingRoutes.has(route)) return pendingRoutes.get(route);
   const current = () => nav.route === route && app.dataset.route === route;
   pendingRoutes.set(route,routes.get(route)().then(() => {
     routes.delete(route);
@@ -186,13 +223,14 @@ function loadRoute(app,route) {
   },() => {
     if (current()) nav.mount(app,'<p role="alert">Не удалось загрузить раздел. Обнови страницу.</p>',store,plannedReviews().length);
   }).finally(() => pendingRoutes.delete(route)));
+  return pendingRoutes.get(route);
 }
 
 let tutorStyles;
-function speakingPage(){
-  const title=heading('Разговорная практика','');
+function speakingPage(user=store.user){
+  const title=pageHeading(store.state?.settings.timeZone || 'Europe/Moscow','Разговорная практика','');
   if(!speakingConfig.enabled)return title+'<p>Раздел пока недоступен.</p>';
-  if(!store.user)return title+'<p><a class="btn primary" href="#auth">Войти в Lexicon</a></p>';
+  if(!user)return title+'<p><a class="btn primary" href="#auth">Войти в Lexicon</a></p>';
   return title+'<div id="speaking-root"><p role="status">Загружаем голосовой раздел…</p></div>';
 }
 function clearSpeaking(){
@@ -202,11 +240,11 @@ function clearSpeaking(){
   speakingAccount=undefined;
   return closing;
 }
-function mountSpeakingPage(){
+async function mountSpeakingPage(user=store.user){
   const root=$('#speaking-root');
   if(!root)return;
   speakingView=root;
-  speakingAccount=store.user.id;
+  speakingAccount=user.id;
   if (!document.querySelector('link[data-tutor-connection]')) {
     const preload = document.createElement('link');
     preload.rel = 'modulepreload';
@@ -215,14 +253,18 @@ function mountSpeakingPage(){
     document.head.append(preload);
   }
   tutorStyles ??= routeStyle('./speaking.css?v=1').catch(error => { tutorStyles = null; throw error; });
-  Promise.all([import('./speaking.js?v=17'),tutorStyles]).then(([{mountSpeaking}])=>{
+  return Promise.all([import('./speaking.js?v=18'),tutorStyles]).then(([{mountSpeaking}])=>{
     if(speakingView!==root||nav.route!=='speaking')return;
     unmountSpeaking=mountSpeaking(root,{
       endpoint:speakingConfig.endpoint||new URL('/functions/v1/tutor',cloudConfig.url).href,
       publishableKey:cloudConfig.publishableKey,
+      onCallChange(active) {
+        callActive = active;
+        features?.materials.setCallActive(active);
+      },
       getAccessToken:async()=>{
         const {data}=await store.cloud.client.auth.getSession();
-        return data.session?.user.id===speakingAccount?data.session.access_token:null;
+        return data.session?.user.id===user.id && speakingView===root?data.session.access_token:null;
       },
     });
   }).catch(()=>{if(speakingView===root)root.textContent='Не удалось загрузить голосовой раздел. Обнови страницу.';});
@@ -243,7 +285,14 @@ function applyTheme(theme){
   try{if(localStorage.getItem('lexicon-theme')!==theme)localStorage.setItem('lexicon-theme',theme);}catch{}
 }
 function render(options={}){
-  if(!authReady)return;
+  if(!authReady){
+    if (nav.route !== 'speaking' && speakingView) {
+      clearSpeaking();
+      allowLearning();
+      $('#app').innerHTML='<div class="boot">Загружаем раздел…</div>';
+    }
+    return;
+  }
 
   const {route} = nav;
   features?.pairsQuiz?.detach();
@@ -261,12 +310,13 @@ function render(options={}){
     return;
   }
   if(route==='speaking'&&speakingView&&speakingAccount===accountUser?.id){
-    nav.syncTheme(app,state.settings.theme === 'dark');
+    nav.mount(app,null,store,plannedReviews().length);
     store.paintCloudStatus();
     return;
   }
   if(speakingView)clearSpeaking();
 
+  if (!features) return;
   app.dataset.route = route;
   if (routes.has(route)) return loadRoute(app,route);
   const {overview,study,dictionary,materials,speech} = features;
@@ -278,7 +328,11 @@ function render(options={}){
     settings:() => features.settingsPage({state,heading,speakingEnabled:speakingConfig.enabled,access:materials.access}),
     study:() => study.studyPage(options),speaking:speakingPage,pairs:pairsPage
   };
-  let page = (pages[route] || overview.dashboard)();
+  if (!Object.hasOwn(pages,route)) {
+    nav.replace('dashboard');
+    return render();
+  }
+  let page = pages[route]();
   if (route === 'study') {
     const label = `<p class="study-deck">${esc(deckLabel(deck()))}</p>`;
     page = typeof page === 'string' ? label + page : {...page,header:label+page.header};
@@ -295,7 +349,10 @@ function render(options={}){
 }
 
 store.start(loadFeatures,ready).then(started => {
-  if (!started) return;
+  if (!started) { clearSpeaking(); return; }
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) features.materials.resumeCatalog();
+  });
   setInterval(()=>{if(!document.hidden&&store.user)features.materials.refreshDecks();},60000);
-}).catch(err=>{console.error(err);$('#app').innerHTML='<div class="boot">Не удалось запустить приложение<span>Попробуй перезагрузить страницу. Твои данные не удалены.</span></div>';});
+}).catch(err=>{clearSpeaking();console.error(err);$('#app').innerHTML='<div class="boot">Не удалось запустить приложение<span>Попробуй перезагрузить страницу. Твои данные не удалены.</span></div>';});

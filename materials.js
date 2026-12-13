@@ -1,5 +1,5 @@
 import {optionalDecks,downloadDeck} from './optional-decks.js?v=1';
-import {SharedDecks,installSharedDecks} from './shared-decks.js?v=63';
+import {SharedDecks,installSharedDecks} from './shared-decks.js?v=64';
 import {starter} from './data/seed.js';
 import {derive,isPhraseDeck,learningTotals,validateBackup,validatePackage,mergePackage} from './core.js?v=63';
 import {copy,courseSourcesHTML,phraseSourcesHTML} from './credits.js?v=64';
@@ -12,23 +12,71 @@ export function createMaterials({store,nav,plan,render,toast,dictionary}) {
   const {deck,progress,today,invalidatePlan} = plan;
   const {save} = store;
   let pendingImport = null;
-  let sharedDecks,catalogError='',catalogRefreshing=false;
-  async function refreshDecks(redraw=true){
-   if(!sharedDecks||catalogRefreshing)return;
-   catalogRefreshing=true;
-   const status=$('#catalog-status');
-   if(redraw&&status){status.hidden=false;status.textContent='Обновляем каталог…';}
-   const owner=store.user?.id,before=JSON.stringify([store.state.decks,sharedDecks.admin,catalogError]);
-   try{await sharedDecks.refresh(store.user);if(owner!==store.user?.id)return;installSharedDecks(store.state,sharedDecks.rows);invalidatePlan();await save(false);catalogError='';}
-   catch(e){catalogError='Каталог недоступен. Сохранённые колоды доступны офлайн. '+e.message;}
-   finally{
-     catalogRefreshing=false;
-     if(redraw&&before!==JSON.stringify([store.state.decks,sharedDecks.admin,catalogError]))render();
-     if(redraw&&owner===store.user?.id){
-       const message=$('#catalog-status');
-       if(message){message.hidden=false;message.textContent=catalogError||'Каталог обновлён.';}
-     }
-   }
+  let sharedDecks, catalogError='', refreshing, deferred=false, inCall=false;
+
+  async function applyRows(catalog,rows,publish=false) {
+    if (!rows.length) return false;
+    const changed = installSharedDecks(store.state,rows);
+    if (changed) invalidatePlan();
+    if (changed || store.status?.localError) {
+      // save stamps synchronously. A concurrent cloud merge may replace a deck
+      // before the write completes, so only remember the stamps we installed.
+      const writing = save(publish || Boolean(store.state.session));
+      const installed = store.state;
+      if (!await writing) throw new Error('Не удалось сохранить обновление.');
+      catalog.remember(rows,installed);
+    } else catalog.remember(rows,store.state);
+    return changed;
+  }
+
+  async function refreshDecks(redraw=true) {
+    const catalog = sharedDecks, user = store.user;
+    if (!catalog || !user || refreshing === catalog) return;
+    if (inCall) { deferred=true; return; }
+    deferred=false;
+    refreshing = catalog;
+    const current = () => catalog === sharedDecks && user.id === store.user?.id;
+    const status = $('#catalog-status');
+    if (redraw && status) { status.hidden=false; status.textContent='Обновляем каталог…'; }
+    const admin = catalog.admin, error = catalogError;
+    let changed = false;
+    try {
+      const rows = await catalog.refresh(user,()=>store.state,()=>!current() || inCall);
+      if (!current()) return;
+      if (inCall) { deferred=true; return; }
+      if (!rows) return;
+      changed = await applyRows(catalog,rows);
+      if (current()) catalogError='';
+    } catch (e) {
+      if (current()) catalogError='Каталог недоступен. Сохранённые колоды доступны офлайн. '+e.message;
+    } finally {
+      if (refreshing === catalog) refreshing=undefined;
+      if (current() && redraw && !inCall) {
+        if (changed || admin!==catalog.admin || error!==catalogError) render();
+        const message=$('#catalog-status');
+        if (message) { message.hidden=false; message.textContent=catalogError||'Каталог обновлён.'; }
+      }
+    }
+  }
+
+  function setCallActive(active) {
+    inCall = active;
+    resumeCatalog();
+  }
+
+  function resumeCatalog() {
+    if (!inCall && deferred && !document.hidden) {
+      deferred=false;
+      void refreshDecks();
+    }
+  }
+
+  async function publishDeck(pkg,title) {
+    const catalog = sharedDecks;
+    const row = await catalog.publish(pkg,title);
+    if (catalog !== sharedDecks) return false;
+    await applyRows(catalog,[row],true);
+    return catalog === sharedDecks;
   }
   function showImport(){if(!sharedDecks?.admin)return toast('Загружать колоды может только администратор. Войди в свой аккаунт.');pendingImport=null;showModal('Загрузить учебную колоду',`<p class="modal-intro">Загрузи слова или фразы из JSON. Карточки с теми же ID обновятся с сохранением результатов.</p><label class="dropzone" for="import-file"><span class="tile-icon lavender">${icon('upload')}</span><strong>Выбери JSON-файл</strong><span>До 30 МБ · до 10 000 карточек</span><input id="import-file" type="file" accept=".json,application/json"></label><div id="import-report"></div><div class="import-help">${btn('Скачать пример пакета','sample','text-btn')}${btn('Схема JSON','schema','text-btn')}${btn('Инструкция по импорту','import-instructions','text-btn')}</div>`,true);}
   function showSchema(){showModal('Схема JSON',`<p>Формат: UTF-8 JSON, <code>schemaVersion: 1</code>. Каждая карточка имеет постоянный ID, модуль и позицию 1–10, IPA, переводы, два примера и банк контекстов.</p><p>Для фраз укажи <code>deck.kind: "phrases"</code> и запиши выражение целиком в <code>word</code>. Варианты для Active Recall задаются в <code>word.acceptedAnswers</code>. Каждый контекст задаёт свою форму в <code>clozeItems[].acceptedAnswers</code>.</p><pre class="code-sample">${esc(JSON.stringify({schemaVersion:1,deck:{id:'my-english',title:'Мой английский',sourceLanguage:'ru',targetLanguage:'en',version:1},words:[{id:'word-001',module:1,position:1,word:'maintain',ipa:'/meɪnˈteɪn/',translations:['поддерживать'],examples:[{en:'We maintain high standards.'},{en:'I maintain a regular routine.'}],clozeItems:[{id:'word-001-c01',en:'We {{gap}} a high level of service.',ru:'Мы поддерживаем высокий уровень обслуживания.',acceptedAnswers:['maintain']}]}]},null,2))}</pre><p>Для целого цикла нужны минимум 6 разных контекстов. В модуле должно быть ровно 10 карточек. Неполные модули сохраняются как черновики; нехватка контекстов отмечается отдельно.</p><p>Приложение проверяет структуру, ID и пропуски. Смысловую точность переводов и однозначность предложений проверяй при подготовке материалов.</p><div class="button-row">${btn('Скачать полный пример (20 слов)','sample','primary')}${btn('Скачать JSON Schema','download-schema','subtle')}</div>`,true);}
@@ -50,7 +98,7 @@ export function createMaterials({store,nav,plan,render,toast,dictionary}) {
     const importingPhrases=isPhraseDeck(merged);
     pendingImport={pkg,merged};$('#import-report').innerHTML=`<div class="import-report"><h3>${esc(pkg.deck.title)}</h3><div class="import-numbers"><span><strong>${pkg.words.length-updated}</strong>${importingPhrases?'новых фраз':'новых слов'}</span><span><strong>${updated}</strong>обновлений</span><span><strong>${new Set(merged.words.map(w=>w.module)).size}</strong>модулей</span></div>${changed.length?`<div class="notice warning">Обновлённых изученных карточек: ${changed.length}. История и SRS сохранятся, но их прежние результаты относятся к старым текстам.</div>`:''}${report.warnings.length?`<details open><summary>Обрати внимание (${report.warnings.length})</summary><ul>${report.warnings.slice(0,15).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'<p class="success-text">Структура проверена. Все модули и контексты готовы.</p>'}${btn('Подтвердить импорт '+icon('check'),'confirm-import','primary full')}</div>`;
   }catch(e){$('#import-report').innerHTML=`<div class="notice error">${esc(e.message)}</div>`;}}
-  async function confirmImport(){if(!pendingImport)return;if(!sharedDecks?.admin)throw new Error('Требуются права администратора.');const {pkg}=pendingImport;await sharedDecks.publish(pkg);installSharedDecks(store.state,sharedDecks.rows);invalidatePlan();await save();pendingImport=null;closeModal();navigate('vocabulary');toast('Колода опубликована для всех пользователей. Выбери её в списке колод.');}
+  async function confirmImport(){if(!pendingImport)return;if(!sharedDecks?.admin)throw new Error('Требуются права администратора.');const {pkg}=pendingImport;if(!await publishDeck(pkg))return;pendingImport=null;closeModal();navigate('vocabulary');toast('Колода опубликована для всех пользователей. Выбери её в списке колод.');}
   function download(value,name,type='application/json'){const blob=new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
   function backup(){download({format:'lexicon-backup',version:1,exportedAt:new Date().toISOString(),state:store.state},`lexicon-backup-${today()}.json`);toast('Резервная копия подготовлена.');}
   function restoreModal(){pendingImport=null;showModal('Восстановить резервную копию',`<p>Выбери полный файл резервной копии Lexicon. Сначала проверим его содержимое, затем попросим подтвердить замену.</p><label class="dropzone" for="restore-file">${icon('upload')}<strong>Выбрать резервную копию</strong><span>JSON · до 30 МБ</span><input id="restore-file" type="file" accept=".json,application/json"></label><div id="restore-report"></div>`);}
@@ -61,7 +109,7 @@ export function createMaterials({store,nav,plan,render,toast,dictionary}) {
   const actions = {
     'refresh-decks':() => { return refreshDecks(); },
     'rename-deck':() => {if(!sharedDecks?.admin)throw new Error('Требуются права администратора.');return showModal('Переименовать колоду',`<label for="deck-title">Название для всех пользователей</label><input id="deck-title" class="neo-input full" maxlength="200" value="${esc(deck().deck.title)}">${btn('Сохранить название','save-deck-title','primary full')}`);},
-    'save-deck-title':async () => {const title=$('#deck-title').value.trim();const pkg=structuredClone(sharedDecks?.rows.find(r=>r.id===store.state.activeDeckId)?.package||deck());pkg.deck.title=title;await sharedDecks.publish(pkg);installSharedDecks(store.state,sharedDecks.rows);await save();closeModal();render();return toast('Название колоды обновлено для всех пользователей.');},
+    'save-deck-title':async () => {const title=$('#deck-title').value.trim();if(!await publishDeck(deck(),title))return;closeModal();render();return toast('Название колоды обновлено для всех пользователей.');},
     'import':() => { return showImport(); },
     'schema':() => { return showSchema(); },
     'import-instructions':() => { return showImportInstructions(); },
@@ -137,7 +185,13 @@ export function createMaterials({store,nav,plan,render,toast,dictionary}) {
   }
   return {
     actions,showImport,refreshDecks,previewImport,previewRestore,selectDeck,
-    setAccount(client) { if (client) sharedDecks = new SharedDecks(client); },
+    setCallActive,resumeCatalog,
+    setAccount(client) {
+      pendingImport=null;
+      deferred=false;
+      catalogError='';
+      sharedDecks = client && store.user ? new SharedDecks(client,store.user.id) : null;
+    },
     get access() { return {signedIn:Boolean(store.user),admin:sharedDecks?.admin,catalogError}; }
   };
 }

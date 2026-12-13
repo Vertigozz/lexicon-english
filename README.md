@@ -11,8 +11,11 @@ Course attribution: [sources](data/sources.md).
 ## Module boundaries
 
 `app.js` connects the modules and renders the selected page. It loads the exercise
-and screen modules alongside the catalogs. Only sign-in can render before the
-guest state and features are ready. Feature modules should never import `app.js`.
+and screen modules alongside the catalogs. Sign-in and authenticated direct visits to
+`#speaking` can render before the learning data is ready. Authentication and
+course hydration run concurrently on this route. Account writes still wait for
+guest initialization. Keep the mounted media elements when updating the shell.
+Settings load on demand, as does the overview after direct tutor entry. Feature modules should never import `app.js`.
 
 - `navigation.js` manages routes, the page shell and dialogs. `events.js` delegates
   input and dispatches named actions. Register each action in one controller.
@@ -20,7 +23,10 @@ guest state and features are ready. Feature modules should never import `app.js`
   draft saves and coordination between local storage and the cloud client.
   Always read `store.state` again after a save or account change.
 - `overview.js` renders the dashboard, today and roadmap. `materials.js` handles
-  deck selection, catalog administration, export and restore.
+  deck selection, catalog administration, export and restore. Shared catalog
+  refresh reads IDs and revisions first. Only trust a cached revision if the
+  account and the local deck sync stamp match. Call activity defers catalog
+  refresh, while regular progress sync continues independently.
 - `dictionary-controller.js` handles searches, filters, favorites and lookup dialogs.
 - `study-controller.js` connects exercises to input, feedback and navigation.
   `speech.js` handles pronunciation, voice preferences and microphone attachment.
@@ -63,3 +69,11 @@ while keeping settings, sessions and learning history independent.
 Automatic sync checks the server revision before downloading a document again.
 A manual sync, conflict or account change reads the complete cloud record.
 Uploads still use the existing versioned document and revision-checked RPC.
+
+### Tutor startup regression check
+
+Run `node tests/tutor-loading.cjs` with Playwright and Chromium installed.
+Pass a directory containing a previous release to compare medians. The test
+stubs authentication and delays the bundled word course by 1200 ms. It loads
+the real local LiveKit module and checks that the call button becomes usable
+before the course arrives. It never requests a microphone or starts a call.

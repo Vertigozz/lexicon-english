@@ -50,7 +50,7 @@ async function run() {
     console.log('Offline and initial CSS bytes:',report.offlineBytes,report.cssBytes);
     assert.ok(report.offlineBytes > 0 && report.offlineBytes <= 3500000);
     assert.ok(report.cssBytes > 0 && report.cssBytes <= 118000);
-    for (const name of ['pairs.js','statistics.js','pairs.css','speaking.css']) {
+    for (const name of ['settings.js','pairs.js','statistics.js','pairs.css','speaking.css','speaking.js','vendor/livekit.js']) {
       assert.ok(!report.initial.includes(name),'Premature load: '+name);
     }
     const ids = ['english-b1b2-spoken-phrases-500','english-b1b2-phrases-200'];
@@ -65,7 +65,9 @@ async function run() {
       await picker.selectOption(id);
       await page.waitForFunction(el=>!el.isConnected,old);
     };
-    await route('settings');
+    await page.locator('[data-action=deck-settings]').evaluate(el=>el.click());
+    await page.locator('#deck-settings.deck-settings-highlight').waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'deck-settings');
     assert.deepEqual(ids.map(count),[0,0]);
     await select(ids[0]);
     assert.equal(await picker.inputValue(),ids[0]);

@@ -287,6 +287,12 @@ export function createProgressSync({
     if(!state.sync)await save(false);
   }
 
+  function storageUnavailable() {
+    storageError='Не удалось открыть сохранённые данные. Перезагрузи страницу, данные не перезаписаны.';
+    $('#app').innerHTML='<div class="boot">Не удалось открыть базу данных<span>Перезагрузи страницу. Существующие данные не перезаписаны.</span></div>';
+    return false;
+  }
+
   async function start(loadFeatures,ready) {
     bindLifecycle();
     let idb;
@@ -294,19 +300,31 @@ export function createProgressSync({
       idb = await openStorage(() => {
         $('#app').innerHTML = '<div class="boot">Обновляем хранилище<span>Закрой остальные вкладки Lexicon. Обновление продолжится автоматически.</span></div>';
       });
-      state = await read();
-      if (state?.sync) lastSaved = snapshotState(state);
     } catch {
-      storageError='Не удалось открыть сохранённые данные. Перезагрузи страницу, данные не перезаписаны.';
-      $('#app').innerHTML='<div class="boot">Не удалось открыть базу данных<span>Перезагрузи страницу. Существующие данные не перезаписаны.</span></div>';
-      return;
+      return storageUnavailable();
     }
-    guestReady = Promise.all([prepareGuest(idb), loadFeatures()]);
 
-    await Promise.all([guestReady, startCloud().then(async connected => {
+    // Deep links can authenticate while IndexedDB hydrates the guest decks.
+    // Account switching and all writes still wait for the full guest state.
+    const local = read().then(saved => {
+      state = saved;
+      if (state?.sync) lastSaved = snapshotState(state);
+    });
+    guestReady = local.then(() => Promise.all([prepareGuest(idb), loadFeatures()]));
+    const connect = async () => {
+      if (nav.route !== 'speaking') await local;
+      const connected = await startCloud();
+      await local;
       if (authSession.guest) await guestReady;
       ready(connected);
-    })]);
+    };
+    try {
+      await Promise.all([guestReady,connect()]);
+    } catch (error) {
+      // Do not mistake a failed module import for corrupt local progress.
+      try { await local; } catch { return storageUnavailable(); }
+      throw error;
+    }
     return true;
   }
 
