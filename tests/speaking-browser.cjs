@@ -84,6 +84,7 @@ async function check(browser,width) {
       if(options.method==='DELETE'){deletes.push(url.searchParams.get('sessionId'));return new Response(null,{status:204})}
       const prefs=Object.fromEntries(url.searchParams);
       room.state={...room.state,...prefs};
+      if(window.slowAvatar) room.state.phase="starting";
       if (window.legacy) delete room.state.timingId;
       if(window.reserve) await reserve;
       const now=Date.now();
@@ -160,6 +161,16 @@ async function check(browser,width) {
   await page.evaluate(()=>{late('{}');window.budget=null;window.deny=true});
   await click('start'); await page.getByText(/Разреши микрофон/).waitFor();
   await page.evaluate(()=>{window.deny=false;window.capture=true;window.failTiming=true});
+  await page.evaluate(()=>{
+    window.capture=false;window.slowAvatar=true;
+    const original=window.setTimeout;
+    window.setTimeout=(fn,ms,...args)=>original(fn,ms===10000?100:ms,...args);
+  });
+  await click('start');
+  await click('voice-retry');
+  await page.waitForFunction(()=>document.querySelector('#speaking-mediaMode').value==='voice');
+  assert.ok(await page.evaluate(()=>room.closed && room.track.stopped));
+  await page.evaluate(()=>{window.capture=true;window.slowAvatar=false});
   // Real SDK local track using Chrome's synthetic capture device. Loop back
   // a silent WebRTC stream, then a tone, without any ICE servers.
   await page.selectOption('#speaking-mediaMode','voice');
@@ -193,7 +204,13 @@ async function check(browser,width) {
   const signal=await page.evaluate(()=>reports.find(r=>r.event==='signal'));
   assert.ok(signal.turn===1 && signal.commit_to_signal_ms>=280 && signal.voice_end_to_signal_ms>=280);
   await page.evaluate(()=>room.push({phase:'listening',seq:4,turn:2})); await active();
-  if(process.env.TUTOR_SCREENSHOTS) await page.screenshot({path:path.join(process.env.TUTOR_SCREENSHOTS,width+'.png'),fullPage:true});
+  for (const theme of ['light','dark']) {
+    await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+    await fits();
+    assert.ok(await button('done').isVisible());
+    if(process.env.TUTOR_SCREENSHOTS) await page.screenshot({
+      path:path.join(process.env.TUTOR_SCREENSHOTS,width+'-'+theme+'.png'),fullPage:true});
+  }
   await end();
   assert.equal(await page.evaluate(()=>room.track.mediaStreamTrack.readyState),'ended');
   await page.evaluate(()=>{tone.stop();outbound.close();inbound.close();sound.close();window.capture=false});

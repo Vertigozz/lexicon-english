@@ -1,4 +1,11 @@
-import { createLocalAudioTrack, Room, RoomEvent, Track } from './vendor/livekit.js';
+let sdk;
+let preparing;
+function prepareSDK() {
+  return preparing ??= import('./vendor/livekit.js').then(value => {
+    sdk = value;
+    return value;
+  }).catch(error => { preparing = undefined; throw error; });
+}
 import { callTiming } from './speaking-timing.js?v=1';
 
 const phases = {
@@ -66,6 +73,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
           <p class="speaking-countdown" role="timer" hidden></p>
         </div>
         <div class="speaking-controls speaking-turn-controls">
+          <button type="button" class="btn subtle speaking-voice-retry" hidden>Отменить и выбрать «Только голос»</button>
           <button type="button" class="btn primary speaking-unlock" hidden>Включить звук</button>
           <button type="button" class="btn primary speaking-done" hidden>Готово</button>
         </div>
@@ -125,6 +133,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   const status = find('.speaking-status');
   const countdown = find('.speaking-countdown');
   const start = find('.speaking-start');
+  const voiceRetry = find('.speaking-voice-retry');
   const unlock = find('.speaking-unlock');
   const done = find('.speaking-done');
   const mic = find('.speaking-mic');
@@ -161,6 +170,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     }
   } catch {}
   const selectedMode = () => find('input[name="speaking-mode"]:checked').value;
+  let loadingSDK = false;
   let current;
   let closing = pendingRelease;
   let disposed = false;
@@ -210,7 +220,8 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
         if (!closing) start.focus();
       }
     }
-    start.disabled = Boolean(closing);
+    start.disabled = Boolean(closing || loadingSDK);
+    voiceRetry.hidden = !current?.slowAvatar || current.phase !== 'starting' || !!current.videoTrack;
     unlock.hidden = current?.restoring || !current?.workerReady || current.unlocked && !current.audioBlocked;
     modePicker.hidden = isLive();
     modePicker.disabled = Boolean(closing);
@@ -395,6 +406,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     clearTimeout(call.timer);
     clearTimeout(call.startupTimer);
     clearInterval(call.mediaSampler);
+    clearTimeout(call.slowTimer);
     if (call.videoFrame !== undefined) video.cancelVideoFrameCallback(call.videoFrame);
     call.track?.stop();
     call.videoTrack?.detach(video);
@@ -469,12 +481,28 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     }
   }
 
+  async function prepare() {
+    loadingSDK = true;
+    render('Готовим голосовую связь…');
+    try {
+      await prepareSDK();
+      render('');
+    } catch {
+      render('Не удалось загрузить голосовую связь. Нажми «Начать звонок», чтобы повторить.');
+    } finally {
+      loadingSDK = false;
+      render(status.textContent);
+    }
+  }
+
   async function begin() {
     if (current || closing || disposed) return;
     if (!navigator.onLine || !navigator.mediaDevices?.getUserMedia) {
       render('Для звонка нужны интернет и доступ к микрофону по HTTPS.');
       return;
     }
+    if (!sdk) { await prepare(); return; }
+    const {Room, RoomEvent, Track, createLocalAudioTrack} = sdk;
     const room = new Room({ adaptiveStream: true, disconnectOnPageLeave: true });
     const mode = isLive() ? 'auto' : selectedMode();
     const pauseMs = !isLive() && mode === 'auto' && pauseSelect.value ? Number(pauseSelect.value) : null;
@@ -547,6 +575,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
           if (call.videoOff || publication !== call.videoPublication) return;
           call.videoTrack?.detach(video);
           call.videoTrack = remote;
+          voiceRetry.hidden = true;
           remote.attach(video);
           video.muted = true;
           video.hidden = false;
@@ -647,6 +676,11 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
       }
       if (current !== call) { await room.disconnect(); return; }
       call.roomConnected = true;
+      if (!voiceOnly) call.slowTimer = setTimeout(() => {
+        if (current !== call || call.phase !== 'starting' || call.videoTrack) return;
+        call.slowAvatar = true;
+        render();
+      }, 10000);
       call.timing.mark('room_ms');
       room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: workerIdentity, allowAll: true }]);
       for (const participant of room.remoteParticipants.values()) {
@@ -727,6 +761,14 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
     pauseSettings.hidden = selectedMode() !== 'auto';
     modeHint.hidden = !pauseSettings.hidden;
   });
+  voiceRetry.addEventListener('click', async () => {
+    const call = current;
+    if (!call?.slowAvatar || call.phase !== 'starting' || call.videoTrack) return;
+    await stop(call, 'Для звонка без аватара нажми «Начать звонок».', 'hangup');
+    if (disposed || current) return;
+    find('#speaking-mediaMode').value = 'voice';
+    start.focus();
+  });
   unlock.addEventListener('click', () => { if (current) void ready(current); });
   end.addEventListener('click', () => void stop(current, undefined, 'hangup'));
   toggleVideo.addEventListener('click', () => {
@@ -769,6 +811,7 @@ export function mountSpeaking(root, { endpoint, publishableKey, getAccessToken }
   const onLeave = () => void stop(current, undefined, 'leave');
   window.addEventListener('pagehide', onLeave);
   render();
+  if (!sdk) void prepare();
   return () => {
     disposed = true;
     window.removeEventListener('pagehide', onLeave);

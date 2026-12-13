@@ -207,8 +207,15 @@ function mountSpeakingPage(){
   if(!root)return;
   speakingView=root;
   speakingAccount=store.user.id;
+  if (!document.querySelector('link[data-tutor-connection]')) {
+    const preload = document.createElement('link');
+    preload.rel = 'modulepreload';
+    preload.href = './vendor/livekit.js';
+    preload.dataset.tutorConnection = '';
+    document.head.append(preload);
+  }
   tutorStyles ??= routeStyle('./speaking.css?v=1').catch(error => { tutorStyles = null; throw error; });
-  Promise.all([import('./speaking.js?v=16'),tutorStyles]).then(([{mountSpeaking}])=>{
+  Promise.all([import('./speaking.js?v=17'),tutorStyles]).then(([{mountSpeaking}])=>{
     if(speakingView!==root||nav.route!=='speaking')return;
     unmountSpeaking=mountSpeaking(root,{
       endpoint:speakingConfig.endpoint||new URL('/functions/v1/tutor',cloudConfig.url).href,

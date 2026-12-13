@@ -1,11 +1,11 @@
-const CACHE='lexicon-shell-v116-tutor-session';
+const CACHE='lexicon-shell-v117-tutor-fast-connect';
 const AUTH_SDK='./vendor/supabase.js?v=34';
 const ASSETS = [
   './','./images/resume-london.webp?v=2','./images/review-watch.webp?v=2',
   './images/stat-studied.webp?v=2','./images/stat-review.webp?v=2','./images/stat-modules.webp?v=2',
   './styles.css?v=84','./cadence.css?v=18','./fonts/fraunces-latin-ext.woff2',
   './fonts/fraunces-latin.woff2','./fonts/lora-cyrillic-ext.woff2','./fonts/lora-cyrillic.woff2',
-  './fonts/lora-latin-ext.woff2','./fonts/lora-latin.woff2','./app.js?v=107',
+  './fonts/lora-latin-ext.woff2','./fonts/lora-latin.woff2','./app.js?v=108',
   './overview.js?v=1','./study-controller.js?v=2','./dictionary-controller.js?v=2',
   './materials.js?v=2','./speech.js?v=2','./events.js?v=1',
   './navigation.js?v=2','./progress-sync.js?v=3','./auth-session.js?v=1',
