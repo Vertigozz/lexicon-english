@@ -39,6 +39,7 @@ async function trial(browser, url, width, checkUI) {
     await page.reload({waitUntil:'domcontentloaded'});
     await dashboard.waitFor();
     const warm = await page.evaluate(() => window.timings.dashboard);
+    await page.waitForLoadState('networkidle');
     const interactions = await page.evaluate(async checkUI => {
       async function time(action) {
         const outgoing = document.querySelector('[data-study-card]') || document.querySelector('#content').firstElementChild;
@@ -83,7 +84,7 @@ async function trial(browser, url, width, checkUI) {
       const start = await time(() => document.querySelector('[data-action=new]').click());
       const top = document.querySelector('.study-top');
       const cards = [];
-      for (let i=0; i<5; i++) {
+      for (let i=0; i<9; i++) {
         document.querySelector('.study-flip-front [data-study-flip]').click();
         cards.push(await time(() => document.querySelector('[data-action=next-word]').click()));
       }
@@ -91,7 +92,7 @@ async function trial(browser, url, width, checkUI) {
           (!retained || !top.isConnected || shell.some(node=>!node.isConnected))) {
         throw new Error('Unexpected shell, study header or row replacement');
       }
-      return {map,start,searchMs,card:cards.sort((a,b) => a-b)[2]};
+      return {map,start,searchMs,card:cards.sort((a,b) => a-b)[4]};
     },checkUI);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors,[]);
@@ -116,6 +117,12 @@ async function run(urls) {
           ms[key] = Number(results.map(result => result[key]).sort((a,b) => a-b)[1].toFixed(2));
         }
         console.log({url,width,medianMs:ms});
+        // Only enforce on the controlled local CI server, never on a remote site.
+        if (process.env.LEXICON_BUDGETS === '1' && url === urls.at(-1)) {
+          for (const [key,limit] of Object.entries({dashboard:5500,warm:600,card:16,searchMs:8})) {
+            assert.ok(ms[key]>0 && ms[key]<=limit,`${key}: ${ms[key]} ms exceeds budget ${limit} ms`);
+          }
+        }
       }
     }
   } finally {

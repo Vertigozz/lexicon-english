@@ -5,7 +5,7 @@ import {isPhraseDeck} from './core.js?v=63';
 import {configured} from './cloud.js?v=65';
 import {accountPanel} from './account-panel.js?v=53';
 import {createNavigation} from './navigation.js?v=2';
-import {createProgressSync} from './progress-sync.js?v=2';
+import {createProgressSync} from './progress-sync.js?v=3';
 import {AuthScreen} from './auth-screen.js?v=36';
 import {cloudConfig} from './cloud-config.js';
 import {speakingConfig} from './speaking-config.js';
@@ -112,17 +112,15 @@ async function toggleTheme() {
 async function loadFeatures() {
   const [
     {createOverview},{createStudy},{createDictionary},{createMaterials},{createSpeech},
-    {actionRegistry,bindEvents},{statisticsPage},{settingsPage},{PairsQuiz}
+    {actionRegistry,bindEvents},{settingsPage}
   ] = await Promise.all([
     import('./overview.js?v=1'),
     import('./study-controller.js?v=2'),
     import('./dictionary-controller.js?v=2'),
-    import('./materials.js?v=1'),
+    import('./materials.js?v=2'),
     import('./speech.js?v=1'),
     import('./events.js?v=1'),
-    import('./statistics.js?v=1'),
-    import('./settings.js?v=1'),
-    import('./pairs.js?v=63')
+    import('./settings.js?v=2')
   ]);
 
   const context = {store,nav,plan,render,heading,phrases,toast};
@@ -134,9 +132,7 @@ async function loadFeatures() {
     canRecord:() => nav.route === 'study' && !study.moving && !store.state.session?.feedback
   });
   const study = createStudy({...context,dictionary,materials,speech});
-  const pairsQuiz = new PairsQuiz(word => dictionary.speechButton(word.word,{id:word.id,className:'pair-speech',hint:false}));
-
-  features = {overview,study,dictionary,materials,speech,statisticsPage,settingsPage,pairsQuiz};
+  features = {overview,study,dictionary,materials,speech,settingsPage};
   const cloudAction = (element,name) => store.cloudAction(name,element);
   const actions = actionRegistry(nav.actions,study.actions,dictionary.actions,materials.actions,speech.actions,{
     'cloud-sync':cloudAction, 'cloud-logout':cloudAction,
@@ -156,6 +152,43 @@ async function loadFeatures() {
   bindEvents({nav,store,study,dictionary,materials,speech,toast,actions});
 }
 
+// Insert route styles before the theme so its overrides keep their precedence.
+function routeStyle(href) {
+  return new Promise((resolve,reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = resolve;
+    link.onerror = () => { link.remove(); reject(new Error(href)); };
+    document.querySelector('link[href^="./cadence.css"]').before(link);
+  });
+}
+
+const routes = new Map([
+  ['statistics',async () => {
+    const {statisticsPage} = await import('./statistics.js?v=1');
+    features.statisticsPage = statisticsPage;
+  }],
+  ['pairs',async () => {
+    const [{PairsQuiz}] = await Promise.all([import('./pairs.js?v=63'),routeStyle('./pairs.css?v=1')]);
+    features.pairsQuiz = new PairsQuiz(word => features.dictionary.speechButton(word.word,
+      {id:word.id,className:'pair-speech',hint:false}));
+  }]
+]);
+const pendingRoutes = new Map();
+function loadRoute(app,route) {
+  nav.mount(app,'<p role="status">Загружаем раздел…</p>',store,plannedReviews().length);
+  if (pendingRoutes.has(route)) return;
+  const current = () => nav.route === route && app.dataset.route === route;
+  pendingRoutes.set(route,routes.get(route)().then(() => {
+    routes.delete(route);
+    if (current()) render();
+  },() => {
+    if (current()) nav.mount(app,'<p role="alert">Не удалось загрузить раздел. Обнови страницу.</p>',store,plannedReviews().length);
+  }).finally(() => pendingRoutes.delete(route)));
+}
+
+let tutorStyles;
 function speakingPage(){
   const title=heading('Разговорная практика','');
   if(!speakingConfig.enabled)return title+'<p>Раздел пока недоступен.</p>';
@@ -174,7 +207,8 @@ function mountSpeakingPage(){
   if(!root)return;
   speakingView=root;
   speakingAccount=store.user.id;
-  import('./speaking.js?v=15').then(({mountSpeaking})=>{
+  tutorStyles ??= routeStyle('./speaking.css?v=1').catch(error => { tutorStyles = null; throw error; });
+  Promise.all([import('./speaking.js?v=15'),tutorStyles]).then(([{mountSpeaking}])=>{
     if(speakingView!==root||nav.route!=='speaking')return;
     unmountSpeaking=mountSpeaking(root,{
       endpoint:speakingConfig.endpoint||new URL('/functions/v1/tutor',cloudConfig.url).href,
@@ -226,6 +260,7 @@ function render(options={}){
   if(speakingView)clearSpeaking();
 
   app.dataset.route = route;
+  if (routes.has(route)) return loadRoute(app,route);
   const {overview,study,dictionary,materials,speech} = features;
   const pages = {
     ...overview,profile:profilePage,

@@ -1,9 +1,13 @@
+import {optionalDecks} from './optional-decks.js?v=1';
 import {PHRASE_CATALOG_URL} from './catalog.js?v=64';
 import {copy} from './credits.js?v=64';
 import {btn,deckLabel,esc,icon} from './ui.js?v=1';
 
 function deckOptions(state){
-  return state.decks.map(d=>`<option value="${esc(d.deck.id)}" ${d.deck.id===state.activeDeckId?'selected':''}>${esc(deckLabel(d))}</option>`).join('');
+  const installed = state.decks.map(d=>`<option value="${esc(d.deck.id)}" ${d.deck.id===state.activeDeckId?'selected':''}>${esc(deckLabel(d))}</option>`).join('');
+  return installed + optionalDecks
+    .filter(course => !state.decks.some(d => d.deck.id === course.id))
+    .map(course => `<option value="${course.id}">${esc(course.title)}</option>`).join('');
 }
 function deckCatalogControls({signedIn,admin,catalogError}){
   return `<div class="button-row">${signedIn?

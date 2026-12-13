@@ -5,7 +5,7 @@ import {mergeSavedState} from './session-draft.js?v=3';
 import {reconcileKnownSession} from './known.js?v=1';
 import {CloudSync,configured} from './cloud.js?v=65';
 import {statusText,cloudTimeText} from './account-panel.js?v=53';
-import {CATALOG_ID,PHRASE_CATALOG_ID,SPOKEN_CATALOG_ID,CATALOG_URL,PHRASE_CATALOG_URL,SPOKEN_CATALOG_URL,installSpokenCatalog,installCatalog,installPhraseCatalog} from './catalog.js?v=64';
+import {CATALOG_ID,CATALOG_URL,installCatalog} from './catalog.js?v=64';
 import {copy} from './credits.js?v=64';
 
 // A save belongs to the account that started it, even if the UI switches while it is in flight.
@@ -14,7 +14,7 @@ export function createProgressSync({
   read = readState, write = writeState, connect = options => new CloudSync(options)
 }) {
   const $ = selector => document.querySelector(selector);
-  let bundledCatalog,bundledPhrases,bundledSpoken,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;
+  let bundledCatalog,cloud,accountUser=null,scope='guest',lastSaved=null,guestAvailable=false;
   const cloudStatus={mode:'guest',at:null,error:'',saving:false,localError:false};
   let deviceId;try{deviceId=localStorage.getItem('lexicon-device-id')||crypto.randomUUID();localStorage.setItem('lexicon-device-id',deviceId);}catch{deviceId=crypto.randomUUID();}
 
@@ -113,7 +113,6 @@ export function createProgressSync({
       scope = nextScope;
       state = next || initialState(bundledCatalog || starter);
       lastSaved = state.sync ? snapshotState(state) : null;
-      addBundledPhrases();
       await save(false);
       if (request !== accountRequest) return;
       if (nav.route === 'study') nav.redirect('dashboard');
@@ -244,19 +243,10 @@ export function createProgressSync({
     return bundledCatalog;
   }
 
-  function addBundledPhrases(){
-    try{
-      const phrasesAdded=installPhraseCatalog(state,bundledPhrases);
-      const spokenAdded=installSpokenCatalog(state,bundledSpoken);
-      return phrasesAdded||spokenAdded;
-    }
-    catch(error){console.warn(error.message);return false;}
-  }
   // Keep in step with the bundled course. Imported edits must never become the cloud reference.
   const courseRevision = '2026-11-05.1';
 
   async function loadCourses(saved, needReference = false) {
-    const has = id => saved?.decks.some(item => item.deck.id === id);
     const current = saved?.decks.find(item => item.deck.id === CATALOG_ID);
     const fetchCourse = async url => {
       const controller = new AbortController();
@@ -270,18 +260,11 @@ export function createProgressSync({
       }
     };
     const needWords = !bundledCatalog && (needReference || current?.deck.catalogRevision !== courseRevision);
-    const [words, phrases, spoken] = await Promise.allSettled([
-      needWords ? fetchCourse(CATALOG_URL) : null,
-      !bundledPhrases && !has(PHRASE_CATALOG_ID) ? fetchCourse(PHRASE_CATALOG_URL) : null,
-      !bundledSpoken && !has(SPOKEN_CATALOG_ID) ? fetchCourse(SPOKEN_CATALOG_URL) : null
-    ]);
-    if (phrases.status === 'fulfilled' && phrases.value) bundledPhrases = phrases.value;
-    if (spoken.status === 'fulfilled' && spoken.value) bundledSpoken = spoken.value;
     if (!needWords) return false;
     try {
-      if (words.status === 'rejected') throw words.reason;
-      const result = installCatalog(needReference ? null : saved, words.value);
-      bundledCatalog = words.value;
+      const words = await fetchCourse(CATALOG_URL);
+      const result = installCatalog(needReference ? null : saved, words);
+      bundledCatalog = words;
       if (!needReference) state = result.state;
       return result.changed;
     } catch (error) {
@@ -297,7 +280,7 @@ export function createProgressSync({
       state = initialState(starter);
       installed=true;
     }
-    if(addBundledPhrases()||installed)await save(false);
+    if(installed)await save(false);
     if(!idb)storageError='IndexedDB недоступна. Используется резервное хранилище браузера; регулярно скачивай копию.';
     reconcileKnownSession(state);
     try{const draft=JSON.parse(localStorage.getItem('lexicon-draft')),a=state.session;if(a&&draft?.sessionId===a.id&&draft.index===a.index&&draft.taskId===a.tasks[a.index]?.attemptId&&draft.phase===a.phase&&!a.feedback)a.input=draft.input;}catch{}

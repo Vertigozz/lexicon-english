@@ -1,3 +1,4 @@
+import {optionalDecks,downloadDeck} from './optional-decks.js?v=1';
 import {SharedDecks,installSharedDecks} from './shared-decks.js?v=63';
 import {starter} from './data/seed.js';
 import {derive,isPhraseDeck,learningTotals,validateBackup,validatePackage,mergePackage} from './core.js?v=63';
@@ -88,12 +89,45 @@ export function createMaterials({store,nav,plan,render,toast,dictionary}) {
     'confirm-reset':async (el) => {store.state.events=store.state.events.filter(e=>e.deckId!==store.state.activeDeckId);if(store.state.session?.deckId===store.state.activeDeckId)store.state.session=null;if(el.dataset.mode==='delete-deck'){store.state.decks=store.state.decks.filter(d=>d.deck.id!==store.state.activeDeckId);store.state.activeDeckId=store.state.decks[0].deck.id;}try{localStorage.removeItem('lexicon-draft');}catch{}await save();closeModal();navigate('dashboard');return toast('Готово. Можно начать заново.');}
   };
 
+  let selection = 0;
   async function selectDeck(value) {
+    const request = ++selection;
     const {state} = store;
     if (state.session && state.session.phase !== 'result') {
       render();
       toast('Сначала заверши текущую тренировку.');
       return;
+    }
+    const course = optionalDecks.find(item => item.id === value);
+    if (course && !state.decks.some(item => item.deck.id === value)) {
+      const picker = $('#deck-select');
+      const option = picker?.selectedOptions[0];
+      const label = option?.textContent;
+      if (picker) {
+        picker.disabled = true;
+        picker.setAttribute('aria-busy','true');
+        if (option) option.textContent = 'Загружаем колоду…';
+      }
+      try {
+        const pkg = await downloadDeck(course);
+        // A logout, incoming sync or new lesson can supersede this selection.
+        if (request !== selection || store.state !== state || (picker && !picker.isConnected) ||
+            (state.session && state.session.phase !== 'result')) return;
+        course.install(state,pkg);
+      } catch {
+        if (request === selection && store.state === state) {
+          render();
+          toast('Не удалось загрузить колоду. Проверь подключение и попробуй снова.');
+        }
+        return;
+      } finally {
+        if (picker?.isConnected && request === selection) {
+          if (option) option.textContent = label;
+          picker.removeAttribute('aria-busy');
+          picker.value = store.state.activeDeckId;
+          picker.disabled = Boolean(store.state.session && store.state.session.phase !== 'result');
+        }
+      }
     }
     state.session = null;
     state.activeDeckId = value;

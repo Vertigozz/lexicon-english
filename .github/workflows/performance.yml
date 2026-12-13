@@ -1,0 +1,24 @@
+name: Lexicon performance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/*.test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/loading.cjs
+      - run: node tests/storage-browser.cjs
+      - name: Time desktop and mobile interactions on localhost
+        run: |
+          python3 -m http.server 8800 --bind 127.0.0.1 > /dev/null 2>&1 &
+          trap 'kill "$!"' EXIT
+          curl --retry 5 --retry-connrefused --silent --fail http://127.0.0.1:8800/ > /dev/null
+          LEXICON_BUDGETS=1 node tests/browser.cjs http://127.0.0.1:8800/

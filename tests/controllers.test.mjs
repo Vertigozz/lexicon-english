@@ -109,7 +109,7 @@ test('delayed account reads and writes cannot replace a different profile or its
     }
   });
   await store.start(noop,connected => assert.ok(connected));
-  assert.equal(store.state.decks.length,3);
+  assert.equal(store.state.decks.length,1);
   const lesson = store.state.session = createSession({
     deckId:store.state.activeDeckId,module:1,kind:'initial',stage:0,
     words:store.state.decks[0].words.slice(0,10),used:new Set()
@@ -137,4 +137,29 @@ test('delayed account reads and writes cannot replace a different profile or its
   assert.equal(store.state.settings.theme,'light');
   assert.equal(snapshots.get('current').settings.theme,'dark');
   assert.equal(store.status.saving,false);
+});
+
+test('a late optional course cannot change the active account or replace an existing deck', async t => {
+  browser(t);
+  const {optionalDecks} = await import('../optional-decks.js');
+  const course = optionalDecks[0];
+  const pending = Promise.withResolvers();
+  let requests = 0;
+  globalThis.fetch = () => { requests++; return pending.promise; };
+  const initial = {activeDeckId:'first',decks:[],session:null};
+  const store = {state:initial,save:async () => true};
+  const materials = createMaterials({
+    store,nav:{},plan:{},dictionary:{resetFilters() {}},render() {},toast() {}
+  });
+  const result = materials.selectDeck(course.id);
+  const existing = {deck:{id:course.id,title:'Local changes'}};
+  store.state = {...initial,decks:[existing]};
+  pending.resolve({ok:true,json:async () => JSON.parse(readFileSync(new URL('../'+course.url,import.meta.url)))});
+  await result;
+  assert.equal(initial.decks.length,0);
+  assert.equal(store.state.activeDeckId,'first');
+  await materials.selectDeck(course.id);
+  assert.equal(store.state.activeDeckId,course.id);
+  assert.equal(store.state.decks[0],existing);
+  assert.equal(requests,1);
 });
