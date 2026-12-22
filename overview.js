@@ -11,6 +11,7 @@ export function createOverview({store,plan,heading,phrases}) {
   const difficultLabel=()=>phrases()?'Сложные фразы':'Сложные слова';
   function progressRing(value,label,sub){return `<div class="progress-ring" role="progressbar" aria-label="${esc(sub)}" aria-valuenow="${Math.round(value)}" aria-valuetext="${esc(label)}" style="--progress:${Math.max(0,Math.min(100,value))*3.6}deg"><div class="ring-center" aria-hidden="true"><strong>${label}</strong><span>${sub}</span></div></div>`;}
   function miniModule(n,next){const m=progress().modules[n],loaded=wordsOf(n).length===10,status=m?.knownOnly?'Уже известно':m?.stage===5?'Завершён':m?.stage>=0?`R${m.stage+1} · ${fmt(m.nextDate)}`:m?.viewed?'В процессе':loaded?(next===n?'Следующий модуль':'Доступен предпросмотр'):'Ожидает слов';return `<button class="module-mini ${m?.stage>=0||m?.knownOnly?'done':''} ${next===n?'next':''}" data-action="module" data-module="${n}"><span>${String(n).padStart(2,'0')}</span>${m?.stage>=0||m?.knownOnly?icon('check'):next===n?icon('book'):icon('lock')}<small>${status}</small></button>`;}
+  const londonArt='<img class="resume-art" src="./images/resume-london.webp?v=2" alt="">';
   function resumeCard(session){
     const phraseDeck=isPhraseDeck(store.state.decks.find(d=>d.deck.id===session.deckId));
     const {type,index,total}=studyPosition(session);
@@ -29,23 +30,38 @@ export function createOverview({store,plan,heading,phrases}) {
         <p class="resume-stage">${session.exhausted?'Задания выполнены':stage}</p>
         ${hasPosition?`<p class="resume-number">${label} ${index+1} из ${total}</p>`:''}
       </div>
-      <img class="resume-art" src="./images/resume-london.webp?v=2" alt="">
+      ${londonArt}
       ${hasPosition?`<progress class="resume-progress" aria-label="Позиция в текущем этапе" max="${total}" value="${index+1}"></progress>`:''}
       <div class="hero-actions">${btn('Продолжить тренировку '+icon('arrow'),'resume','primary')}</div>
     </section>`;
   }
+  function nextLessonCard(module) {
+    const p=progress();
+    const count=wordsOf(module).filter(w=>!p.known.has(w.id)&&p.wordProgress[w.id].stage<0).length;
+    return `<section class="neo hero resume-hero next-hero" aria-labelledby="next-lesson-title">
+      <h2 id="next-lesson-title">Следующее занятие</h2>
+      <div class="resume-position"><p>${day(module)} · новых ${deckUnit()}: ${count}.</p></div>
+      ${londonArt}
+      <div class="hero-actions">${btn('Начать тренировку '+icon('arrow'),'new','primary')}</div>
+    </section>`;
+  }
   function dashboard(){const s=stats(),n=plannedModule(),ratio=deck().words.length?s.learnedWords/deck().words.length*100:0,ready=s.q.length>0,hardDue=s.hard.filter(x=>x.date<=today()).length,next=s.q[0];
     const pending=store.state.session&&store.state.session.phase!=='result',reviewCount=s.q.length+hardDue;
-    const primary=reviewCount?['Начать повторение','reviews',`Задач на сегодня: ${formatCount(reviewCount)}.`]:
-      n?['Начать тренировку','new',`${day(n)} · новых ${deckUnit()}: ${wordsOf(n).filter(w=>!s.p.known.has(w.id)&&s.p.wordProgress[w.id].stage<0).length}.`]:null;
-    return `${heading(esc(deck().deck.title))}
-    <div class="dashboard-layout"><div class="dashboard-main">${pending?resumeCard(store.state.session):`<section class="neo hero${reviewCount?' review-hero':''}">
-      <div class="hero-copy"><h2>${reviewCount?'Время повторить':n?'Следующее занятие':(phrases()?'Все новые фразы изучены':'Все новые слова изучены')}</h2>
-        <p>${primary?.[2]||'Даты следующих повторений есть в плане.'}</p>
-        <div class="hero-actions">${primary?btn(primary[0]+' '+icon('arrow'),primary[1],'primary'):'<a class="btn primary" href="#today">Открыть план</a>'}</div>
+    const hero=pending?resumeCard(store.state.session):reviewCount?`<section class="neo hero review-hero">
+      <div class="hero-copy"><h2>Время повторить</h2>
+        <p>Задач на сегодня: ${formatCount(reviewCount)}.</p>
+        <div class="hero-actions">${btn('Начать повторение '+icon('arrow'),'reviews','primary')}</div>
       </div>
-      ${reviewCount?'<img class="review-hero-art" src="./images/review-watch.webp?v=2" alt="">':progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
-    </section>`}
+      <img class="review-hero-art" src="./images/review-watch.webp?v=2" alt="">
+    </section>`:n?nextLessonCard(n):`<section class="neo hero">
+      <div class="hero-copy"><h2>${phrases()?'Все новые фразы изучены':'Все новые слова изучены'}</h2>
+        <p>Даты следующих повторений есть в плане.</p>
+        <div class="hero-actions"><a class="btn primary" href="#today">Открыть план</a></div>
+      </div>
+      ${progressRing(ratio,`${formatCount(s.learnedWords)} из ${formatCount(deck().words.length)}`,learnedLabel())}
+    </section>`;
+    return `${heading(esc(deck().deck.title))}
+    <div class="dashboard-layout"><div class="dashboard-main">${hero}
     <div class="dashboard-progress">
     <div class="stat-grid">
       <div class="neo stat">

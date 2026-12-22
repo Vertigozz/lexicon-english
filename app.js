@@ -139,7 +139,7 @@ async function loadFeatures() {
     {createOverview},{createStudy},{createDictionary},{createMaterials},{createSpeech},
     {actionRegistry,bindEvents}
   ] = await Promise.all([
-    nav.route === 'speaking' ? {} : import('./overview.js?v=1'),
+    nav.route === 'speaking' ? {} : import('./overview.js?v=2'),
     import('./study-controller.js?v=2'),
     import('./dictionary-controller.js?v=2'),
     import('./materials.js?v=3'),
@@ -151,7 +151,7 @@ async function loadFeatures() {
   const overview = createOverview?.(context);
   if (!overview) {
     const loadOverview = async () => {
-      const module = await import('./overview.js?v=1');
+      const module = await import('./overview.js?v=2');
       features.overview = module.createOverview(context);
       for (const route of ['dashboard','today','roadmap']) routes.delete(route);
     };

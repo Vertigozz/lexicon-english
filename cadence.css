@@ -486,6 +486,16 @@
   grid-template-areas: 'title art' 'position art' 'progress art' 'action art';
 }
 
+/* New lessons have no progress bar between the module and its action. */
+:root [data-route=dashboard] .hero.next-hero {
+  grid-template-areas: 'title art' 'position art' 'action art';
+  grid-template-rows: 1fr auto 1fr;
+}
+
+:root [data-route=dashboard] .next-hero h2 { align-self: end; }
+:root [data-route=dashboard] .next-hero .hero-actions { align-self: start; margin-top: .25rem; }
+:root [data-route=dashboard] .next-hero .resume-position p { margin: 0; }
+
 :root [data-route=dashboard] .hero :is(.resume-art, .review-hero-art) {
   position: static;
   z-index: auto;
@@ -787,6 +797,11 @@
 
   :root [data-route=dashboard] .hero.resume-hero {
     grid-template-areas: 'title title' 'position art' 'progress art' 'action action';
+  }
+
+  :root [data-route=dashboard] .hero.next-hero {
+    grid-template-areas: 'title title' 'position art' 'action action';
+    grid-template-rows: auto;
   }
 
   :root [data-route=dashboard] .hero.resume-hero .hero-actions {

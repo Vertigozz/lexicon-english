@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {authLink,createAuthSession} from '../auth-session.js';
+import {createOverview} from '../overview.js';
 import {createLearningPlan} from '../learning-plan.js';
 import {createSession,finishSession,recordAnswer,studyPosition} from '../study-session.js';
 import {resultPage} from '../study-result.js';
@@ -150,4 +151,20 @@ test('auth flags survive reload and tab state works even when storage is denied'
   assert.ok(authLink({hash:'#type=signup&access_token=example',search:''}).emailConfirmed);
   assert.ok(authLink({hash:'',search:'?reset-password'}).recoveryLink);
   assert.ok(authLink({hash:'#error_code=expired',search:''}).emailLinkError);
+});
+
+test('dashboard uses London for new lessons, the watch for reviews and the ring only at completion',()=>{
+  const state=fixture(words);
+  const plan=createLearningPlan(()=>state);
+  const hero=(module,q=[])=>createOverview({
+    store:{state},heading:()=>'',phrases:()=>false,
+    plan:{...plan,plannedModule:()=>module,stats:()=>({...plan.stats(),learnedWords:200,q})}
+  }).dashboard().split('</section>')[0];
+  const next=hero(21);
+  assert.match(next,/resume-london[.]webp/);
+  assert.match(next,/Day 021/);
+  assert.match(next,/data-action="new"/);
+  assert.doesNotMatch(next,/progress-ring/);
+  assert.match(hero(21,[{module:1,stage:0,count:10}]),/review-watch[.]webp/);
+  assert.match(hero(null),/progress-ring/);
 });
