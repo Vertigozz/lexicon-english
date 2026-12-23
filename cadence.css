@@ -580,8 +580,12 @@
   transform-origin: right center;
 }
 
+:root [data-route=dashboard] :is(.resume-art, .review-hero-art, .stat-art) {
+  filter: grayscale(1) brightness(.65);
+}
+
 :root[data-theme=dark] [data-route=dashboard] :is(.resume-art, .review-hero-art, .stat-art) {
-  filter: brightness(0) saturate(100%) invert(83%) sepia(13%) saturate(492%) hue-rotate(95deg) brightness(94%);
+  filter: grayscale(1) invert(1) brightness(1.1);
 }
 
 :root [data-route=dashboard] :is(.task-card, .roadmap-preview) {
