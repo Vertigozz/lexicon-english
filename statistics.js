@@ -60,6 +60,7 @@ export function statisticsPage({summary:s,deck,events,currentDate,heading}){
     ${accuracyMetric('Заполнить пропуск','gaps',attempts)}
     <div class="neo metric"><span>Полный цикл R1–R5</span><strong>${formatCount(s.mastered)}</strong><small>модулей прошли все интервальные повторения</small></div>
   </div>
+  <section class="neo" id="activity" aria-labelledby="activity-title"></section>
   <div class="stats-layout">${learningChart(s.p.sessions,currentDate)}<section class="neo stage-panel"><h2>Этапы модулей</h2>
     ${Array.from({length:6},(_,i)=>{const n=s.ms.filter(m=>m.stage===i).length;return `<div class="stage-row"><span>${i?'R'+i:'Изучены'}</span><div class="inset track" aria-hidden="true"><i style="width:${n/Math.max(1,s.learned)*100}%"></i></div><strong>${formatCount(n)}</strong></div>`;}).join('')}
   </section></div><div class="stats-layout">

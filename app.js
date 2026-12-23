@@ -203,7 +203,10 @@ const routes = new Map([
     features.settingsPage = settingsPage;
   }],
   ['statistics',async () => {
-    const {statisticsPage} = await import('./statistics.js?v=1');
+    const [{statisticsPage},{mountActivity}] = await Promise.all([
+      import('./statistics.js?v=2'),import('./activity.js?v=1'),routeStyle('./activity.css?v=1')
+    ]);
+    features.mountActivity = mountActivity;
     features.statisticsPage = statisticsPage;
   }],
   ['pairs',async () => {
@@ -341,6 +344,7 @@ function render(options={}){
   store.paintCloudStatus();
   const answerMic=$('#answer-mic');
   if(answerMic)speech.mountAnswerVoice(answerMic);
+  if(route==='statistics')features.mountActivity($('#activity'),state.events,state.activeDeckId,today());
   if(route==='settings')speech.updateVoiceSelector();
   if(route==='pairs')features.pairsQuiz.mount($('#pairs-quiz'),{deck:deck(),scope});
   if(route==='study')study.fitStudyWord();

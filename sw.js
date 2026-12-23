@@ -1,16 +1,16 @@
-const CACHE='lexicon-shell-v119-next-lesson-art';
+const CACHE='lexicon-shell-v120-activity';
 const AUTH_SDK='./vendor/supabase.js?v=34';
 const ASSETS = [
   './','./images/resume-london.webp?v=2','./images/review-watch.webp?v=2',
   './images/stat-studied.webp?v=2','./images/stat-review.webp?v=2','./images/stat-modules.webp?v=2',
   './styles.css?v=84','./cadence.css?v=19','./fonts/fraunces-latin-ext.woff2',
   './fonts/fraunces-latin.woff2','./fonts/lora-cyrillic-ext.woff2','./fonts/lora-cyrillic.woff2',
-  './fonts/lora-latin-ext.woff2','./fonts/lora-latin.woff2','./app.js?v=110',
+  './fonts/lora-latin-ext.woff2','./fonts/lora-latin.woff2','./app.js?v=111',
   './overview.js?v=2','./study-controller.js?v=2','./dictionary-controller.js?v=2',
   './materials.js?v=3','./speech.js?v=2','./events.js?v=1',
   './navigation.js?v=3','./progress-sync.js?v=4','./auth-session.js?v=1',
   './learning-plan.js?v=2','./study-session.js?v=1','./study-result.js?v=1',
-  './statistics.js?v=1','./settings.js?v=2','./vocabulary.js?v=2',
+  './statistics.js?v=2','./activity.js?v=1','./activity.css?v=1','./settings.js?v=2','./vocabulary.js?v=2',
   './ui.js?v=1','./phrase-answer-variants.js?v=2','./spoken-phrases.js?v=4',
   './pairs.js?v=64','./pairs.css?v=2','./optional-decks.js?v=1',
   './wiktionary.js?v=14','./favorites.js?v=38','./core.js?v=63',

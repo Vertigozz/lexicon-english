@@ -50,7 +50,7 @@ async function run() {
     console.log('Offline and initial CSS bytes:',report.offlineBytes,report.cssBytes);
     assert.ok(report.offlineBytes > 0 && report.offlineBytes <= 3500000);
     assert.ok(report.cssBytes > 0 && report.cssBytes <= 118000);
-    for (const name of ['settings.js','pairs.js','statistics.js','pairs.css','speaking.css','speaking.js','vendor/livekit.js']) {
+    for (const name of ['settings.js','pairs.js','statistics.js','activity.js','activity.css','pairs.css','speaking.css','speaking.js','vendor/livekit.js']) {
       assert.ok(!report.initial.includes(name),'Premature load: '+name);
     }
     const ids = ['english-b1b2-spoken-phrases-500','english-b1b2-phrases-200'];
@@ -80,6 +80,7 @@ async function run() {
     assert.equal(await picker.inputValue(),ids[0]);
     assert.ok(await picker.isEnabled());
     await route('statistics');
+    await page.locator('#activity [data-date]').first().waitFor();
     await route('pairs');
     await page.locator('#pairs-quiz > *').first().waitFor();
     await route('settings');
